@@ -39,6 +39,11 @@ export function TabNubank({ detail, onUpdated }: Props) {
   const [savingFatura, setSavingFatura] = useState(false);
   const [registering, setRegistering] = useState<number | null>(null);
   const [showAssinaturas, setShowAssinaturas] = useState(false);
+  const [tagFilter, setTagFilter] = useState<string | null>(null);
+
+  function handleTagClick(tag: string) {
+    setTagFilter(prev => prev === tag ? null : tag);
+  }
 
   // Assinaturas do Nubank que podem ser registradas (não pagas ainda)
   const assinaturas = useMemo(() =>
@@ -244,13 +249,36 @@ export function TabNubank({ detail, onUpdated }: Props) {
       {/* Gráficos */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.2 }} className="card p-5">
-          <span className="text-xs text-slate-500 uppercase tracking-wider font-medium mb-4 block">Gastos por Categoria</span>
+          <div className="flex items-center justify-between mb-4">
+            <span className="text-xs text-slate-500 uppercase tracking-wider font-medium">Gastos por Categoria</span>
+            {tagFilter && (
+              <button onClick={() => setTagFilter(null)} className="text-xs text-violet-600 hover:text-violet-800 font-medium flex items-center gap-1">
+                ✕ limpar filtro
+              </button>
+            )}
+          </div>
           <div className="flex items-center gap-4">
             <div style={{ width: 130, height: 130, flexShrink: 0 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
-                  <Pie data={byTag} dataKey="value" innerRadius={38} outerRadius={60} paddingAngle={3} stroke="none">
-                    {byTag.map((d, i) => <Cell key={i} fill={d.color} />)}
+                  <Pie
+                    data={byTag}
+                    dataKey="value"
+                    innerRadius={38}
+                    outerRadius={60}
+                    paddingAngle={3}
+                    stroke="none"
+                    onClick={(data) => handleTagClick(data.name as string)}
+                    cursor="pointer"
+                  >
+                    {byTag.map((d, i) => (
+                      <Cell
+                        key={i}
+                        fill={d.color}
+                        opacity={tagFilter && tagFilter !== d.name ? 0.3 : 1}
+                        style={{ transition: 'opacity 0.2s' }}
+                      />
+                    ))}
                   </Pie>
                   <Tooltip formatter={fmtBrl} contentStyle={tooltipStyle} labelStyle={tooltipLabelStyle} itemStyle={tooltipItemStyle} />
                 </PieChart>
@@ -258,13 +286,23 @@ export function TabNubank({ detail, onUpdated }: Props) {
             </div>
             <div className="flex flex-col gap-1.5 flex-1 overflow-hidden">
               {byTag.slice(0, 8).map((d, i) => (
-                <div key={i} className="flex items-center justify-between gap-2">
+                <button
+                  key={i}
+                  onClick={() => handleTagClick(d.name)}
+                  className={`flex items-center justify-between gap-2 rounded px-1.5 py-0.5 transition-all text-left w-full ${
+                    tagFilter === d.name
+                      ? 'bg-violet-50 ring-1 ring-violet-300'
+                      : tagFilter && tagFilter !== d.name
+                        ? 'opacity-40'
+                        : 'hover:bg-slate-50'
+                  }`}
+                >
                   <div className="flex items-center gap-1.5 min-w-0">
                     <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: d.color }} />
                     <span className="text-xs text-slate-500 truncate">{d.name}</span>
                   </div>
                   <span className="mono text-xs text-slate-700 flex-shrink-0">{brl(d.value)}</span>
-                </div>
+                </button>
               ))}
             </div>
           </div>
@@ -288,18 +326,53 @@ export function TabNubank({ detail, onUpdated }: Props) {
 
       {/* Lista de lançamentos */}
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }} className="card overflow-hidden">
-        <div className="px-5 py-3 border-b border-slate-100">
-          <span className="text-xs text-slate-500 uppercase tracking-wider font-medium">
-            Lançamentos ({meusGastos.length}) · {brl(total)}
-          </span>
+        <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between">
+          <AnimatePresence mode="wait">
+            {tagFilter ? (
+              <motion.div
+                key={tagFilter}
+                initial={{ opacity: 0, x: -10 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: 10 }}
+                transition={{ duration: 0.2 }}
+                className="flex items-center gap-2"
+              >
+                <span
+                  className="w-2.5 h-2.5 rounded-full flex-shrink-0"
+                  style={{ background: byTag.find(d => d.name === tagFilter)?.color ?? '#94A3B8' }}
+                />
+                <span className="text-sm font-semibold text-slate-700">{tagFilter}</span>
+                <span className="text-xs text-slate-400 ml-1">
+                  · {meusGastos.filter(e => getEffectiveTag(e) === tagFilter).length} lançamentos
+                  · {brl(meusGastos.filter(e => getEffectiveTag(e) === tagFilter).reduce((s, e) => s + e.amount, 0))}
+                </span>
+              </motion.div>
+            ) : (
+              <motion.span
+                key="all"
+                initial={{ opacity: 0, x: 10 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -10 }}
+                transition={{ duration: 0.2 }}
+                className="text-xs text-slate-500 uppercase tracking-wider font-medium"
+              >
+                Lançamentos ({meusGastos.length}) · {brl(total)}
+              </motion.span>
+            )}
+          </AnimatePresence>
+          {tagFilter && (
+            <button onClick={() => setTagFilter(null)} className="text-xs text-slate-400 hover:text-slate-600 ml-2">✕</button>
+          )}
         </div>
         <div className="divide-y divide-slate-100 max-h-[480px] overflow-y-auto">
-          <AnimatePresence>
-            {meusGastos.sort((a, b) => {
-              const dateDiff = b.date.localeCompare(a.date);
-              if (dateDiff !== 0) return dateDiff;
-              return b.id - a.id; // mesmo dia → mais recente (maior id) primeiro
-            }).map(e => {
+          <AnimatePresence mode="popLayout">
+            {meusGastos
+              .filter(e => tagFilter ? getEffectiveTag(e) === tagFilter : true)
+              .sort((a, b) => {
+                const dateDiff = b.date.localeCompare(a.date);
+                if (dateDiff !== 0) return dateDiff;
+                return b.id - a.id;
+              }).map(e => {
               const prefix = extractTagPrefix(e.description);
               const tagColor = getTagColor(getEffectiveTag(e));
               return (
