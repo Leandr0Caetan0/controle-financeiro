@@ -252,7 +252,8 @@ public class CyclesController : ControllerBase
         // Valor cobrado na fatura = valor cheio (antes de dividir com terceiros)
         var invoiceAmount = obl.FullInvoiceAmount ?? obl.Amount;
 
-        // Cria o lançamento como gasto pessoal na fatura (não abate de terceiros)
+        // Cria o lançamento como informativo (a assinatura já conta via FixedObligation.FullInvoiceAmount na Prova Real)
+        // InformationalOnly=true para não duplicar em TotalMeusGastos
         var entry = new ExpenseEntry
         {
             Description = obl.Title,
@@ -263,16 +264,15 @@ public class CyclesController : ControllerBase
             OwnerId = null,
             SubTag = null,
             Tag = obl.Category,
-            SubtractFromUltra = false,   // gasto pessoal — entra em MeusGastos
-            InformationalOnly = false,
+            SubtractFromUltra = false,
+            InformationalOnly = true,  // NÃO entra em TotalMeusGastos — já contabilizado via FullInvoiceAmount
             CriticalAlert = false,
             MonthCycleId = id,
         };
         _db.ExpenseEntries.Add(entry);
 
-        // Incrementa a fatura pelo valor cheio cobrado
-        if (obl.Source == ExpenseSource.NubankUltra)
-            cycle.UltraInvoiceTotal += invoiceAmount;
+        // NÃO incrementa UltraInvoiceTotal: o FullInvoiceAmount já é descontado em TotalAssinaturas
+        // na Prova Real via CalculateUltraReconciliation. Incrementar aqui causaria dupla contagem.
 
         // Marca como paga para não registrar duas vezes
         obl.Paid = true;

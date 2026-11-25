@@ -38,6 +38,7 @@ export function TabNubank({ detail, onUpdated }: Props) {
   const [faturaInput, setFaturaInput] = useState('');
   const [savingFatura, setSavingFatura] = useState(false);
   const [registering, setRegistering] = useState<number | null>(null);
+  const [showAssinaturas, setShowAssinaturas] = useState(false);
 
   // Assinaturas do Nubank que podem ser registradas (não pagas ainda)
   const assinaturas = useMemo(() =>
@@ -168,13 +169,36 @@ export function TabNubank({ detail, onUpdated }: Props) {
         );
       })()}
 
-      {/* Assinaturas — botão registrar cobrança */}
+      {/* Assinaturas — botão registrar cobrança (colapsável) */}
       {assinaturas.length > 0 && (
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.18 }} className="card overflow-hidden">
-          <div className="px-5 py-3 border-b border-slate-100">
-            <span className="text-xs text-slate-500 uppercase tracking-wider font-medium">Assinaturas — Registrar Cobrança</span>
-            <p className="text-xs text-slate-400 mt-0.5">Clique quando a assinatura for cobrada no Nubank</p>
-          </div>
+          <button
+            onClick={() => setShowAssinaturas(v => !v)}
+            className="w-full px-5 py-3 border-b border-slate-100 flex items-center justify-between hover:bg-slate-50 transition-colors"
+          >
+            <div>
+              <span className="text-xs text-slate-500 uppercase tracking-wider font-medium">Assinaturas — Registrar Cobrança</span>
+              <p className="text-xs text-slate-400 mt-0.5 text-left">
+                {assinaturas.filter(o => o.paid).length}/{assinaturas.length} registradas
+                {assinaturas.filter(o => !o.paid && o.dueDay < new Date().getDate()).length > 0 && (
+                  <span className="ml-2 text-amber-600 font-semibold">
+                    · {assinaturas.filter(o => !o.paid && o.dueDay < new Date().getDate()).length} atrasada(s)
+                  </span>
+                )}
+              </p>
+            </div>
+            <span className="text-slate-400 text-sm ml-2">{showAssinaturas ? '▲' : '▼'}</span>
+          </button>
+          <AnimatePresence>
+          {showAssinaturas && (
+          <motion.div
+            key="assinaturas-list"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.25, ease: 'easeInOut' }}
+            style={{ overflow: 'hidden' }}
+          >
           <div className="divide-y divide-slate-100">
             {assinaturas.map(o => {
               const today = new Date().getDate();
@@ -211,6 +235,9 @@ export function TabNubank({ detail, onUpdated }: Props) {
               );
             })}
           </div>
+          </motion.div>
+          )}
+          </AnimatePresence>
         </motion.div>
       )}
 

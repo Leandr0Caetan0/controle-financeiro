@@ -123,7 +123,7 @@ export function TabResumo({ detail }: Props) {
           {/* Valor do saldo — grande e colorido */}
           <div className="text-center py-1">
             <span className="mono font-black text-4xl" style={{ color: saldoColor }}>
-              {brl(saldoAbs)}
+              {saldo < 0 ? '-' : ''}{brl(saldoAbs)}
             </span>
             <p className="text-xs mt-1" style={{ color: saldoColor }}>
               {saldo >= 0 ? '✓ disponível' : '✕ estourado'}
