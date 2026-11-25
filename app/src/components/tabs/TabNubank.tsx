@@ -37,6 +37,27 @@ export function TabNubank({ detail, onUpdated }: Props) {
   const [editingFatura, setEditingFatura] = useState(false);
   const [faturaInput, setFaturaInput] = useState('');
   const [savingFatura, setSavingFatura] = useState(false);
+  const [registering, setRegistering] = useState<number | null>(null);
+
+  // Assinaturas do Nubank que podem ser registradas (não pagas ainda)
+  const assinaturas = useMemo(() =>
+    cycle.fixedObligations.filter(o =>
+      o.source === 'NubankUltra' &&
+      o.subtractFromUltraInvoice &&
+      o.includeInMyAccounts
+    ), [cycle.fixedObligations]);
+
+  async function handleRegisterObligation(oblId: number) {
+    setRegistering(oblId);
+    try {
+      await api.registerObligation(cycle.id, oblId);
+      onUpdated();
+    } catch (err: unknown) {
+      alert(String(err));
+    } finally {
+      setRegistering(null);
+    }
+  }
 
   const meusGastos = useMemo(() =>
     cycle.expenseEntries.filter(e =>
@@ -126,6 +147,72 @@ export function TabNubank({ detail, onUpdated }: Props) {
           <p className="text-xs text-slate-400 mt-1">valor cheio na fatura</p>
         </motion.div>
       </div>
+
+      {/* Alerta de assinaturas atrasadas */}
+      {(() => {
+        const today = new Date().getDate();
+        const atrasadas = assinaturas.filter(o => !o.paid && o.dueDay < today);
+        if (atrasadas.length === 0) return null;
+        return (
+          <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="bg-amber-50 border border-amber-300 rounded-xl px-4 py-3 flex items-start gap-3">
+            <span className="text-xl flex-shrink-0">⚠️</span>
+            <div>
+              <p className="text-sm font-semibold text-amber-800">
+                {atrasadas.length === 1 ? '1 assinatura não registrada' : `${atrasadas.length} assinaturas não registradas`}
+              </p>
+              <p className="text-xs text-amber-700 mt-0.5">
+                {atrasadas.map(o => `${o.title.split(' —')[0]} (dia ${o.dueDay})`).join(', ')} · Clique em ⚡ Registrar abaixo
+              </p>
+            </div>
+          </motion.div>
+        );
+      })()}
+
+      {/* Assinaturas — botão registrar cobrança */}
+      {assinaturas.length > 0 && (
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.18 }} className="card overflow-hidden">
+          <div className="px-5 py-3 border-b border-slate-100">
+            <span className="text-xs text-slate-500 uppercase tracking-wider font-medium">Assinaturas — Registrar Cobrança</span>
+            <p className="text-xs text-slate-400 mt-0.5">Clique quando a assinatura for cobrada no Nubank</p>
+          </div>
+          <div className="divide-y divide-slate-100">
+            {assinaturas.map(o => {
+              const today = new Date().getDate();
+              const atrasada = !o.paid && o.dueDay < today;
+              return (
+                <div key={o.id} className={`flex items-center justify-between px-5 py-3 transition-colors ${atrasada ? 'bg-amber-50 hover:bg-amber-50/80' : 'hover:bg-slate-50'}`}>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <p className={`text-sm font-medium ${o.paid ? 'text-slate-400 line-through' : atrasada ? 'text-amber-800' : 'text-slate-700'}`}>{o.title}</p>
+                      {atrasada && <span className="text-xs bg-amber-200 text-amber-800 px-1.5 py-0.5 rounded font-semibold">ATRASADA</span>}
+                    </div>
+                    <p className="text-xs text-slate-400">
+                      Venc. dia {o.dueDay} · {o.category}
+                      {o.splitPeople && o.splitPeople > 1 && ` · ÷${o.splitPeople}`}
+                      <span className="ml-2 mono font-medium text-orange-600">{o.fullInvoiceAmount ? `R$ ${o.fullInvoiceAmount.toFixed(2)}` : ''}</span>
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => { void handleRegisterObligation(o.id); }}
+                    disabled={o.paid || registering === o.id}
+                    className={`ml-4 flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${
+                      o.paid
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-600 cursor-default'
+                        : atrasada
+                          ? 'bg-amber-500 border-amber-500 text-white hover:bg-amber-600 shadow-sm animate-pulse'
+                          : registering === o.id
+                            ? 'bg-violet-50 border-violet-300 text-violet-500 cursor-wait'
+                            : 'bg-white border-violet-400 text-violet-700 hover:bg-violet-50 hover:shadow-sm'
+                    }`}
+                  >
+                    {o.paid ? '✅ Registrada' : registering === o.id ? '…' : atrasada ? '⚠️ Registrar' : '⚡ Registrar'}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </motion.div>
+      )}
 
       {/* Gráficos */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">

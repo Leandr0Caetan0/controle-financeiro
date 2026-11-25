@@ -61,4 +61,10 @@ export const api = {
     request<void>(`/cycles/${cycleId}/entries/${entryId}`, {
       method: 'DELETE',
     }),
+
+  registerObligation: (cycleId: string, oblId: number): Promise<{ entryId: number; description: string; amount: number; newUltraInvoiceTotal: number }> =>
+    request(`/cycles/${cycleId}/obligations/${oblId}/register`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    }),
 };

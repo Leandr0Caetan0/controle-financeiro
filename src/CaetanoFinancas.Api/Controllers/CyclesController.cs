@@ -207,6 +207,87 @@ public class CyclesController : ControllerBase
         return NoContent();
     }
 
+    // PATCH /api/cycles/{id}/obligations/{oblId} — atualiza campos de uma obrigação
+    [HttpPatch("{id}/obligations/{oblId:int}")]
+    public async Task<IActionResult> PatchObligation(string id, int oblId, [FromBody] System.Text.Json.JsonElement patch)
+    {
+        var obl = await _db.FixedObligations
+            .FirstOrDefaultAsync(o => o.Id == oblId && o.MonthCycleId == id);
+        if (obl is null) return NotFound();
+
+        if (patch.TryGetProperty("subtractFromUltraInvoice", out var stfi) &&
+            (stfi.ValueKind == System.Text.Json.JsonValueKind.True || stfi.ValueKind == System.Text.Json.JsonValueKind.False))
+            obl.SubtractFromUltraInvoice = stfi.GetBoolean();
+        if (patch.TryGetProperty("paid", out var paid))
+            obl.Paid = paid.GetBoolean();
+        if (patch.TryGetProperty("includeInMyAccounts", out var inc))
+            obl.IncludeInMyAccounts = inc.GetBoolean();
+        if (patch.TryGetProperty("criticalAlert", out var ca))
+            obl.CriticalAlert = ca.GetBoolean();
+
+        await _db.SaveChangesAsync();
+        return Ok(obl);
+    }
+
+    // POST /api/cycles/{id}/obligations/{oblId}/register — registra cobrança de assinatura/obrigação
+    /// <summary>
+    /// Registra que uma assinatura do Nubank foi cobrada hoje:
+    /// - Cria um ExpenseEntry com o FullInvoiceAmount (ou Amount) na fatura
+    /// - Incrementa UltraInvoiceTotal pelo valor cobrado
+    /// - Marca a obrigação como Paid=true
+    /// </summary>
+    [HttpPost("{id}/obligations/{oblId:int}/register")]
+    public async Task<IActionResult> RegisterObligation(string id, int oblId)
+    {
+        var cycle = await _db.MonthCycles.FindAsync(id);
+        if (cycle is null) return NotFound(new { error = $"Ciclo '{id}' não existe." });
+
+        var obl = await _db.FixedObligations
+            .FirstOrDefaultAsync(o => o.Id == oblId && o.MonthCycleId == id);
+        if (obl is null) return NotFound(new { error = $"Obrigação {oblId} não encontrada." });
+
+        if (obl.Paid)
+            return Conflict(new { error = "Esta assinatura já foi registrada este mês." });
+
+        // Valor cobrado na fatura = valor cheio (antes de dividir com terceiros)
+        var invoiceAmount = obl.FullInvoiceAmount ?? obl.Amount;
+
+        // Cria o lançamento como gasto pessoal na fatura (não abate de terceiros)
+        var entry = new ExpenseEntry
+        {
+            Description = obl.Title,
+            Amount = invoiceAmount,
+            Date = DateOnly.FromDateTime(DateTime.Today),
+            DueDay = obl.DueDay,
+            Source = obl.Source,
+            OwnerId = null,
+            SubTag = null,
+            Tag = obl.Category,
+            SubtractFromUltra = false,   // gasto pessoal — entra em MeusGastos
+            InformationalOnly = false,
+            CriticalAlert = false,
+            MonthCycleId = id,
+        };
+        _db.ExpenseEntries.Add(entry);
+
+        // Incrementa a fatura pelo valor cheio cobrado
+        if (obl.Source == ExpenseSource.NubankUltra)
+            cycle.UltraInvoiceTotal += invoiceAmount;
+
+        // Marca como paga para não registrar duas vezes
+        obl.Paid = true;
+
+        await _db.SaveChangesAsync();
+
+        return Created($"/api/cycles/{id}/entries/{entry.Id}", new
+        {
+            entryId = entry.Id,
+            description = entry.Description,
+            amount = entry.Amount,
+            newUltraInvoiceTotal = cycle.UltraInvoiceTotal,
+        });
+    }
+
     // POST /api/cycles/{id}/next — clona para o mês seguinte
     [HttpPost("{id}/next")]
     public async Task<IActionResult> CreateNext(string id)
