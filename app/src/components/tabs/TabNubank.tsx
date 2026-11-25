@@ -181,7 +181,11 @@ export function TabNubank({ detail, onUpdated }: Props) {
         </div>
         <div className="divide-y divide-slate-100 max-h-[480px] overflow-y-auto">
           <AnimatePresence>
-            {meusGastos.sort((a, b) => b.date.localeCompare(a.date)).map(e => {
+            {meusGastos.sort((a, b) => {
+              const dateDiff = b.date.localeCompare(a.date);
+              if (dateDiff !== 0) return dateDiff;
+              return b.id - a.id; // mesmo dia → mais recente (maior id) primeiro
+            }).map(e => {
               const prefix = extractTagPrefix(e.description);
               const tagColor = getTagColor(getEffectiveTag(e));
               return (
