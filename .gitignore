@@ -62,3 +62,7 @@ nunit-*.xml
 
 scripts/*.py
 frontend/node_modules/
+
+# Banco de Dados
+backend\CaetanoFinancas.Api\caetanofinancas.db-shm
+backend\CaetanoFinancas.Api\caetanofinancas.db-wal
