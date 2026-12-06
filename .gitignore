@@ -63,6 +63,9 @@ nunit-*.xml
 scripts/*.py
 frontend/node_modules/
 
-# Banco de Dados
-backend/CaetanoFinancas.Api/caetanofinancas.db-shm
-backend/CaetanoFinancas.Api/caetanofinancas.db-wal
+# Bancos SQLite locais (o schema nasce das migrations/seed)
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
