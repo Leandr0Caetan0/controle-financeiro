@@ -23,7 +23,18 @@ builder.Services
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
     });
 
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options =>
+{
+    options.AddDocumentTransformer((document, _, _) =>
+    {
+        document.Info.Title = "CaetanoFinanças API";
+        document.Info.Version = "v1";
+        document.Info.Description =
+            "API do controle financeiro pessoal. Ciclos mensais (\"YYYY-MM\"), lançamentos, " +
+            "obrigações fixas, Prova Real do Nubank e importação CSV.";
+        return Task.CompletedTask;
+    });
+});
 
 // CORS — permite chamadas do frontend Vercel e localhost
 builder.Services.AddCors(options => options.AddDefaultPolicy(p =>
@@ -50,10 +61,18 @@ using (var scope = app.Services.CreateScope())
 
 app.UseCors();
 
-// ── OpenAPI / Scalar ──────────────────────────────────────────────────────────
+// ── OpenAPI / Swagger UI / Scalar ─────────────────────────────────────────────
+// /openapi/v1.json  -> documento OpenAPI
+// /swagger          -> Swagger UI
+// /scalar           -> Scalar
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+    app.UseSwaggerUI(opt =>
+    {
+        opt.SwaggerEndpoint("/openapi/v1.json", "CaetanoFinanças API v1");
+        opt.DocumentTitle = "CaetanoFinanças API";
+    });
     app.MapScalarApiReference(opt =>
     {
         opt.Title = "CaetanoFinanças API";

@@ -53,8 +53,8 @@ public sealed class FinancialCalculationService
     ///
     /// Status:
     ///   Exata         → Diferença == 0
-    ///   Arredondamento→ |Diferença| <= 0.02
-    ///   Divergente    → |Diferença| >  0.02
+    ///   Arredondamento→ |Diferença| &lt;= 0.02
+    ///   Divergente    → |Diferença| &gt;  0.02
     /// </summary>
     public UltraReconciliationResult CalculateUltraReconciliation(
         decimal faturaTotal,

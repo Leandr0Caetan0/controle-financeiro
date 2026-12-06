@@ -30,7 +30,7 @@ public class CyclesController : ControllerBase
         _svc = svc;
     }
 
-    // GET /api/cycles — lista com summary calculado
+    /// <summary>Lista todos os ciclos mensais com o resumo calculado (saldo livre, totais).</summary>
     [HttpGet]
     public async Task<IActionResult> GetAll()
     {
@@ -63,7 +63,7 @@ public class CyclesController : ControllerBase
         return Ok(summaries);
     }
 
-    // GET /api/cycles/{id} — detalhe completo
+    /// <summary>Detalhe completo de um ciclo ("YYYY-MM"): receitas, obrigações, lançamentos, resumo, Prova Real e terceiros.</summary>
     [HttpGet("{id}")]
     public async Task<IActionResult> GetById(string id)
     {
@@ -88,7 +88,7 @@ public class CyclesController : ControllerBase
         return Ok(new CycleDetailDto(cycle, summary, recon, thirdParty));
     }
 
-    // PUT /api/cycles/{id} — atualiza fatura, reserva, receitas e obrigações
+    /// <summary>Atualiza fatura Nubank (UltraInvoiceTotal), reserva, receitas e obrigações do ciclo.</summary>
     [HttpPut("{id}")]
     public async Task<IActionResult> Update(string id, [FromBody] UpdateCycleRequest req)
     {
@@ -130,7 +130,7 @@ public class CyclesController : ControllerBase
         return Ok(cycle);
     }
 
-    // POST /api/cycles/{id}/entries — lançamento único ou lote
+    /// <summary>Adiciona um ou vários lançamentos. Gastos pessoais NubankUltra incrementam UltraInvoiceTotal automaticamente.</summary>
     [HttpPost("{id}/entries")]
     public async Task<IActionResult> AddEntries(string id, [FromBody] List<ExpenseEntry> entries)
     {
@@ -156,7 +156,7 @@ public class CyclesController : ControllerBase
         return Created($"/api/cycles/{id}/entries", entries);
     }
 
-    // PATCH /api/cycles/{id}/entries/{entryId}
+    /// <summary>Edita parcialmente um lançamento (descrição, valor, data, tag...).</summary>
     [HttpPatch("{id}/entries/{entryId:int}")]
     public async Task<IActionResult> PatchEntry(string id, int entryId, [FromBody] PatchEntryRequest patch)
     {
@@ -183,7 +183,7 @@ public class CyclesController : ControllerBase
         return Ok(entry);
     }
 
-    // DELETE /api/cycles/{id}/entries/{entryId}
+    /// <summary>Remove um lançamento. Gastos pessoais NubankUltra decrementam UltraInvoiceTotal (simetria com o POST).</summary>
     [HttpDelete("{id}/entries/{entryId:int}")]
     public async Task<IActionResult> DeleteEntry(string id, int entryId)
     {
@@ -207,7 +207,7 @@ public class CyclesController : ControllerBase
         return NoContent();
     }
 
-    // PATCH /api/cycles/{id}/obligations/{oblId} — atualiza campos de uma obrigação
+    /// <summary>Atualiza flags de uma obrigação fixa: subtractFromUltraInvoice, paid, includeInMyAccounts, criticalAlert.</summary>
     [HttpPatch("{id}/obligations/{oblId:int}")]
     public async Task<IActionResult> PatchObligation(string id, int oblId, [FromBody] System.Text.Json.JsonElement patch)
     {
@@ -229,12 +229,11 @@ public class CyclesController : ControllerBase
         return Ok(obl);
     }
 
-    // POST /api/cycles/{id}/obligations/{oblId}/register — registra cobrança de assinatura/obrigação
     /// <summary>
     /// Registra que uma assinatura do Nubank foi cobrada hoje:
-    /// - Cria um ExpenseEntry com o FullInvoiceAmount (ou Amount) na fatura
-    /// - Incrementa UltraInvoiceTotal pelo valor cobrado
-    /// - Marca a obrigação como Paid=true
+    /// cria um ExpenseEntry InformationalOnly com o FullInvoiceAmount (ou Amount),
+    /// marca a obrigação como Paid=true (409 se já estiver paga) e NÃO altera
+    /// UltraInvoiceTotal, pois o valor já entra em TotalAssinaturas na Prova Real.
     /// </summary>
     [HttpPost("{id}/obligations/{oblId:int}/register")]
     public async Task<IActionResult> RegisterObligation(string id, int oblId)
@@ -288,7 +287,7 @@ public class CyclesController : ControllerBase
         });
     }
 
-    // POST /api/cycles/{id}/next — clona para o mês seguinte
+    /// <summary>Cria o ciclo do mês seguinte: fatura zerada, mesma reserva, clona receitas mensais e obrigações fixas (avança parcelas e descarta as finalizadas). 409 se já existir.</summary>
     [HttpPost("{id}/next")]
     public async Task<IActionResult> CreateNext(string id)
     {

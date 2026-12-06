@@ -133,6 +133,12 @@ POST   /api/cycles/{id}/obligations/{n}/register
 POST   /api/cycles/{id}/next
 POST   /api/import/csv
 
+Documentacao (somente em Development):
+  /swagger          -> Swagger UI
+  /scalar           -> Scalar
+  /openapi/v1.json  -> documento OpenAPI
+  Descricoes vem dos /// <summary> dos controllers (GenerateDocumentationFile=true)
+
 ---
 
 ## Componente EntryList (compartilhado por Nubank, Piques, Amazon)

@@ -17,10 +17,12 @@ public class MonthCyclesController : ControllerBase
         _db = db;
     }
 
+    /// <summary>(Legado) Lista os ciclos sem cálculos.</summary>
     [HttpGet]
     public async Task<IActionResult> GetAll()
         => Ok(await _db.MonthCycles.OrderByDescending(x => x.Id).ToListAsync());
 
+    /// <summary>(Legado) Retorna um ciclo sem cálculos.</summary>
     [HttpGet("{id}")]
     public async Task<IActionResult> GetById(string id)
     {
@@ -28,6 +30,7 @@ public class MonthCyclesController : ControllerBase
         return cycle is null ? NotFound() : Ok(cycle);
     }
 
+    /// <summary>(Legado) Cria um ciclo.</summary>
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] MonthCycle cycle)
     {
@@ -36,6 +39,7 @@ public class MonthCyclesController : ControllerBase
         return Created($"/api/month-cycles/{cycle.Id}", cycle);
     }
 
+    /// <summary>(Legado) Remove um ciclo.</summary>
     [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(string id)
     {

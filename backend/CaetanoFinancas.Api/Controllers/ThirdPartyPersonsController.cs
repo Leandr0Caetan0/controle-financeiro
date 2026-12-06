@@ -16,10 +16,12 @@ public class ThirdPartyPersonsController : ControllerBase
         _db = db;
     }
 
+    /// <summary>Lista as pessoas terceiras (xus, jaum, sogra, julio, julia, tia, geovane, elvis...).</summary>
     [HttpGet]
     public async Task<IActionResult> GetAll()
         => Ok(await _db.ThirdPartyPersons.ToListAsync());
 
+    /// <summary>Cadastra uma pessoa terceira.</summary>
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] ThirdPartyPerson person)
     {
@@ -28,6 +30,7 @@ public class ThirdPartyPersonsController : ControllerBase
         return Created($"/api/third-party-persons/{person.Id}", person);
     }
 
+    /// <summary>Remove uma pessoa terceira.</summary>
     [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(string id)
     {
