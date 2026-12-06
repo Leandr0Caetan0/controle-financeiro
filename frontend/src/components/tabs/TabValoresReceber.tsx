@@ -105,8 +105,8 @@ export function TabValoresReceber({ cycleId, entries, onUpdated }: Props) {
         </motion.div>
       </div>
 
-      {/* Cards por pessoa */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+      {/* Cards por pessoa — colunas "masonry": cada card encaixa logo abaixo do anterior */}
+      <div className="columns-1 lg:columns-2 gap-5">
         {byPerson.map((p, idx) => {
           const cfg = PERSON_CFG[p.id] ?? { label: p.id, color: CHART_COLORS.slate, emoji: '👤' };
           const allReceived = p.items.every(e => e.received);
@@ -117,7 +117,7 @@ export function TabValoresReceber({ cycleId, entries, onUpdated }: Props) {
 
           return (
             <motion.div key={p.id} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 + idx * 0.05 }}
-              className={`card overflow-hidden ${allReceived ? 'ring-1 ring-emerald-200' : ''}`}>
+              className={`card overflow-hidden break-inside-avoid mb-5 ${allReceived ? 'ring-1 ring-emerald-200' : ''}`}>
               <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between gap-3" style={{ background: `${cfg.color}10` }}>
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="text-lg">{cfg.emoji}</span>
@@ -155,7 +155,8 @@ export function TabValoresReceber({ cycleId, entries, onUpdated }: Props) {
                     />
                     <div className="flex-1 min-w-0">
                       <p className={`text-sm truncate ${e.received ? 'text-slate-400 line-through' : isNubankThirdParty(e) ? 'text-violet-700' : 'text-slate-700'}`}>
-                        {e.subTag && <span className="text-xs font-bold mr-1">[{e.subTag}]</span>}
+                        {/* Sub-tag só faz sentido na Xus: [J] = repasse do Júlio via Xus */}
+                        {e.subTag && p.id === 'xus' && <span className="text-xs font-bold mr-1">[{e.subTag}]</span>}
                         {e.description}
                       </p>
                       <p className="text-xs text-slate-400">

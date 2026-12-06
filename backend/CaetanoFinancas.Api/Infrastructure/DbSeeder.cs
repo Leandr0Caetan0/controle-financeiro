@@ -259,26 +259,33 @@ public static class DbSeeder
         db.ExpenseEntries.Add(new ExpenseEntry { Description = "½ Vacina Lara - Unimed", Amount = 403.75m, Date = new DateOnly(2026, 11, 21), Source = ExpenseSource.NubankUltra, OwnerId = "xus", SubTag = null, Tag = "Saúde", SubtractFromUltra = true, InformationalOnly = false, CriticalAlert = false, MonthCycleId = cycleId });
 
         // Spotify Jaum + Thais — Informativo: cotas de Jaum/Thais (pago via Pix, não pela fatura Ultra)
-        db.ExpenseEntries.Add(new ExpenseEntry { Description = "Spotify Jaum + Thais", Amount = 13.64m, Date = dec, DueDay = 20, Source = ExpenseSource.NubankUltra, OwnerId = "jaum", SubTag = Entities.SubTag.J, Tag = "Streaming", SubtractFromUltra = false, InformationalOnly = true, CriticalAlert = false, IsRecurring = true, MonthCycleId = cycleId });
+        db.ExpenseEntries.Add(new ExpenseEntry { Description = "Spotify Jaum + Thais", Amount = 13.64m, Date = dec, DueDay = 20, Source = ExpenseSource.NubankUltra, OwnerId = "jaum", SubTag = null, Tag = "Streaming", SubtractFromUltra = false, InformationalOnly = true, CriticalAlert = false, IsRecurring = true, MonthCycleId = cycleId });
 
         // CFT Jaum — recebido via Pix diretamente, não passa pela fatura do Nubank Ultra
-        db.ExpenseEntries.Add(new ExpenseEntry { Description = "CFT Responsabilidade Técnica (Jaum)", Amount = 900.00m, Date = dec, DueDay = 9, Source = ExpenseSource.NubankUltra, OwnerId = "jaum", SubTag = Entities.SubTag.J, Tag = "Repasse", SubtractFromUltra = false, InformationalOnly = true, CriticalAlert = false, IsRecurring = true, MonthCycleId = cycleId });
+        db.ExpenseEntries.Add(new ExpenseEntry { Description = "CFT Responsabilidade Técnica (Jaum)", Amount = 900.00m, Date = dec, DueDay = 9, Source = ExpenseSource.NubankUltra, OwnerId = "jaum", SubTag = null, Tag = "Repasse", SubtractFromUltra = false, InformationalOnly = true, CriticalAlert = false, IsRecurring = true, MonthCycleId = cycleId });
 
         // WellHub Sogra — Informativo
-        db.ExpenseEntries.Add(new ExpenseEntry { Description = "WellHub Sogra", Amount = 59.99m, Date = dec, DueDay = 26, Source = ExpenseSource.NubankUltra, OwnerId = "sogra", SubTag = Entities.SubTag.C, Tag = "Saúde", SubtractFromUltra = false, InformationalOnly = true, CriticalAlert = false, IsRecurring = true, MonthCycleId = cycleId });
+        db.ExpenseEntries.Add(new ExpenseEntry { Description = "WellHub Sogra", Amount = 59.99m, Date = dec, DueDay = 26, Source = ExpenseSource.NubankUltra, OwnerId = "sogra", SubTag = null, Tag = "Saúde", SubtractFromUltra = false, InformationalOnly = true, CriticalAlert = false, IsRecurring = true, MonthCycleId = cycleId });
 
-        // Geovane — Nubank
-        db.ExpenseEntries.Add(new ExpenseEntry { Description = "Repasse Geovane (nascimento filho)", Amount = 748.65m, Date = dec, DueDay = 9, Source = ExpenseSource.NubankUltra, OwnerId = "geovane", SubTag = Entities.SubTag.C, Tag = "Repasse", SubtractFromUltra = true, InformationalOnly = false, CriticalAlert = false, MonthCycleId = cycleId });
+        // Geovane — compras no meu Nubank, ele me paga de volta
+        foreach (var (gDesc, gAmt, gDate) in new[]
+        {
+            ("Super Muffato - 12/11",  387.30m, new DateOnly(2026, 11, 12)),
+            ("Carne Moida - Fujarra",   29.00m, dec),
+            ("Padaria Paloma",          31.50m, dec),
+            ("Super Muffato - 19/11",  300.85m, new DateOnly(2026, 11, 19)),
+        })
+            db.ExpenseEntries.Add(new ExpenseEntry { Description = gDesc, Amount = gAmt, Date = gDate, DueDay = 9, Source = ExpenseSource.NubankUltra, OwnerId = "geovane", SubTag = null, Tag = "Alimentação", SubtractFromUltra = true, InformationalOnly = false, CriticalAlert = false, MonthCycleId = cycleId });
 
         // Elvis — R$1.000 no cartão
-        db.ExpenseEntries.Add(new ExpenseEntry { Description = "Cartão Elvis", Amount = 1_000.00m, Date = dec, DueDay = 9, Source = ExpenseSource.NubankUltra, OwnerId = "elvis", SubTag = Entities.SubTag.C, Tag = "Repasse", SubtractFromUltra = true, InformationalOnly = false, CriticalAlert = false, MonthCycleId = cycleId });
+        db.ExpenseEntries.Add(new ExpenseEntry { Description = "Cartão Elvis", Amount = 1_000.00m, Date = dec, DueDay = 9, Source = ExpenseSource.NubankUltra, OwnerId = "elvis", SubTag = null, Tag = "Repasse", SubtractFromUltra = true, InformationalOnly = false, CriticalAlert = false, MonthCycleId = cycleId });
 
         // Empréstimo Itaú Tia/Gui — Apenas Informativo
         db.ExpenseEntries.Add(new ExpenseEntry { Description = "Empréstimo Itaú Tia/Gui — Dia 22 (32/54)", Amount = 1_581.72m, Date = new DateOnly(2026, 12, 22), DueDay = 22, Source = ExpenseSource.BoletoOutros, OwnerId = "tia", SubTag = null, Tag = "Empréstimo", InstallmentCurrent = 32, InstallmentTotal = 54, SubtractFromUltra = false, InformationalOnly = true, CriticalAlert = true, MonthCycleId = cycleId });
 
         // Tia/Gui — Nubank parcelado
-        db.ExpenseEntries.Add(new ExpenseEntry { Description = "Carro Tia/Gui (07/10)", Amount = 134.55m, Date = dec, DueDay = 9, Source = ExpenseSource.NubankUltra, OwnerId = "tia", SubTag = Entities.SubTag.C, Tag = "Parcela", InstallmentCurrent = 7, InstallmentTotal = 10, SubtractFromUltra = true, InformationalOnly = false, CriticalAlert = false, MonthCycleId = cycleId });
-        db.ExpenseEntries.Add(new ExpenseEntry { Description = "Elisangela de Cassia Tia/Gui (02/03)", Amount = 146.00m, Date = dec, DueDay = 9, Source = ExpenseSource.NubankUltra, OwnerId = "tia", SubTag = Entities.SubTag.C, Tag = "Parcela", InstallmentCurrent = 2, InstallmentTotal = 3, SubtractFromUltra = true, InformationalOnly = false, CriticalAlert = false, MonthCycleId = cycleId });
+        db.ExpenseEntries.Add(new ExpenseEntry { Description = "Carro Tia/Gui (07/10)", Amount = 134.55m, Date = dec, DueDay = 9, Source = ExpenseSource.NubankUltra, OwnerId = "tia", SubTag = null, Tag = "Parcela", InstallmentCurrent = 7, InstallmentTotal = 10, SubtractFromUltra = true, InformationalOnly = false, CriticalAlert = false, MonthCycleId = cycleId });
+        db.ExpenseEntries.Add(new ExpenseEntry { Description = "Elisangela de Cassia Tia/Gui (02/03)", Amount = 146.00m, Date = dec, DueDay = 9, Source = ExpenseSource.NubankUltra, OwnerId = "tia", SubTag = null, Tag = "Parcela", InstallmentCurrent = 2, InstallmentTotal = 3, SubtractFromUltra = true, InformationalOnly = false, CriticalAlert = false, MonthCycleId = cycleId });
 
         // ── Meus gastos pessoais no Nubank — até 21/11/2026 ──────────────────
         // TOTAL: R$3.130,73 (planilha mostra R$3.130,72 por arredondamento)

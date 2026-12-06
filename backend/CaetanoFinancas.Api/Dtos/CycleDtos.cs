@@ -44,7 +44,8 @@ public sealed record PatchEntryRequest(
     bool? InformationalOnly,
     bool? CriticalAlert,
     bool? IsRecurring = null,
-    bool? Received = null
+    bool? Received = null,
+    bool? ClearSubTag = null
 );
 
 public sealed record PatchCycleRequest(

@@ -239,6 +239,7 @@ public class CyclesController : ControllerBase
         if (patch.Source is not null)             entry.Source             = patch.Source.Value;
         if (patch.OwnerId is not null)            entry.OwnerId            = patch.OwnerId;
         if (patch.SubTag is not null)             entry.SubTag             = patch.SubTag;
+        if (patch.ClearSubTag == true)            entry.SubTag             = null; // "subTag": null não distingue de ausente
         if (patch.Tag is not null)                entry.Tag                = patch.Tag;
         if (patch.InstallmentCurrent is not null) entry.InstallmentCurrent = patch.InstallmentCurrent;
         if (patch.InstallmentTotal is not null)   entry.InstallmentTotal   = patch.InstallmentTotal;

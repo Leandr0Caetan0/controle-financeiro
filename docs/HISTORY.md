@@ -225,6 +225,14 @@ IsContract para o aluguel (09/12 avanca e nao some), fatura nasce com os parcela
 - Jan/2027 recriado: CLT 6.336,05 + CFT 900; Claude Code R$113,85 (dia 04); Seg. Obra R$0;
   Prime/NuCel/Claude cobradas; 8 lancamentos Nubank (03-05/12); fatura R$1.231,75 (Exata)
 
+### Ajustes em Valores a Receber
+- Layout em colunas (masonry): sem buracos entre os cards de pessoas
+- Geovane linha a linha (Super Muffato 12/11, Carne Moida, Padaria Paloma, Super Muffato 19/11)
+  no lugar de "Repasse Geovane (nascimento filho)" -- esse motivo nunca foi informado pelo usuario
+- Sub-tag [J]/[C]/[U] so na Xus (ela recebe de terceiros). Removida de Jaum, Tia/Gui, Elvis,
+  Geovane e Sogra; PATCH de lancamento ganhou clearSubTag
+- Icones por pessoa mantidos (usuario gosta da identidade de cada um, inclusive a guitarra do Elvis)
+
 ---
 
 ## Decisoes Tecnicas Importantes
