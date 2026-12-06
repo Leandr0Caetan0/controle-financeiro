@@ -32,15 +32,17 @@ controle-financeiro/
     HISTORY.md              <- Historico completo de sessoes e commits
   frontend/                 <- (renomeado de app/)
     src/
-      App.tsx               <- 7 abas, header, Ctrl+K
+      App.tsx               <- 8 abas, header, Ctrl+K
       api/client.ts         <- HTTP client, BASE = VITE_API_URL/api
       types/api.ts          <- Tipos TypeScript
       vite-env.d.ts         <- import.meta.env types
       index.css             <- Tema light, CSS vars
       components/tabs/
         TabResumo.tsx       <- KPIs, barra ciclo Nubank/saldo, donut, Prova Real
-        TabReceitas.tsx     <- Donut + barras receitas
-        TabValoresReceber.tsx <- Por pessoa: Xus, Jaum, Tia, Geovane, Elvis
+        TabReceitas.tsx     <- Donut + barras receitas, + Receita, editar/remover
+        TabContas.tsx       <- Contas do mes com check de pago (espelha a planilha)
+        CheckToggle.tsx     <- Checkbox redondo (pago/recebido)
+        TabValoresReceber.tsx <- Por pessoa, check de recebido por item / pessoa
         TabNubank.tsx       <- KPIs fatura, assinaturas colapaveis, EntryList
         TabPiques.tsx       <- Dinheiro/Pix com donut + EntryList
         TabAmazon.tsx       <- KPIs, parcelas c/ barra progresso, EntryList
@@ -68,8 +70,9 @@ controle-financeiro/
         ThirdPartyPersonsController.cs
       Dtos/ CycleDtos.cs, ImportDtos.cs
       Entities/ MonthCycle, ExpenseEntry, FixedObligation, IncomeItem, ThirdPartyPerson, Enums
-      Infrastructure/ AppDbContext.cs, DbSeeder.cs (Seed Jul-Dez 2026)
-      Services/ FinancialCalculationService.cs
+      Infrastructure/ AppDbContext.cs, DbSeeder.cs (Seed Jul-Dez 2026),
+                      SchemaUpgrader.cs (ALTER TABLE das colunas novas no startup)
+      Services/ FinancialCalculationService.cs, CycleRolloverService.cs (botao Proximo mes)
       Program.cs
   Dockerfile, fly.toml, scripts/backup-sqlite.ps1
 
@@ -82,12 +85,15 @@ MonthCycle
   CONVENCAO               : Dezembro/2026 = gastos de Novembro, pagos em Dezembro
   UltraInvoiceTotal       : fatura bruta Nubank (editavel inline na UI)
   EmergencyReserveTarget  : meta de reserva (R$300)
+  UltraInvoicePaid / AmazonInvoicePaid / ReserveSaved : checks da aba Contas
 
 FixedObligation
   SubtractFromUltraInvoice: true  -> FullInvoiceAmount entra em TotalAssinaturas
   IncludeInMyAccounts     : false -> nao entra no Saldo Livre
   CriticalAlert           : exibe alerta vermelho no topo
-  Paid                    : true  -> assinatura ja cobrada este mes
+  Paid                    : assinatura no cartao -> ja cobrada na fatura
+                            demais contas      -> ja paga (aba Contas)
+  IsContract              : contador de contrato (Aluguel 09/12): avanca, mas nao some apos 12/12
   FullInvoiceAmount       : valor cheio na fatura (antes de dividir)
   SplitPeople             : quantas pessoas dividem (Spotify=6, Netflix=2, Disney+=4)
 
@@ -96,6 +102,13 @@ ExpenseEntry
   SubtractFromUltra: true -> entra em TotalTerceiros
   InformationalOnly: true -> so rastreamento, fora de TODOS os calculos
   SubTag           : J (Julio via Xus) | U (Julia) | C (Claudia/Sogra)
+  OwnerId != null  : e valor a receber (aba Valores a Receber)
+  IsRecurring      : copiado todo mes (Netflix Xus, CFT Jaum, WellHub Sogra...)
+  Received         : valor a receber ja recebido
+
+IncomeItem
+  Recurrence       : Mensal (copiada no proximo mes) | Pontual (ferias, 13o, PPR...)
+  DefaultAmount    : valor normal usado no proximo mes (ex: CLT de Dez com desconto de ferias)
 
 ThirdPartyPerson (IDs): xus, jaum, sogra, julio, julia, tia, geovane, elvis
 
@@ -104,19 +117,29 @@ ThirdPartyPerson (IDs): xus, jaum, sogra, julio, julia, tia, geovane, elvis
 ## Logica de Calculo
 
 PROVA REAL: Diferenca = FaturaTotal - TotalAssinaturas - TotalTerceiros - TotalMeusGastos
-  TotalAssinaturas : FixedObligation com SubtractFromUltraInvoice=true (usa FullInvoiceAmount)
+  TotalAssinaturas : FixedObligation com SubtractFromUltraInvoice=true E Paid=true (cobradas)
+                     usa FullInvoiceAmount. Assim fecha com a fatura PARCIAL no meio do ciclo.
   TotalTerceiros   : NubankUltra + SubtractFromUltra=true + !InformationalOnly
   TotalMeusGastos  : NubankUltra + SubtractFromUltra=false + !InformationalOnly
   Exata: 0 | Arredondamento: <=0.02 (verde) | Divergente: >0.02 (vermelho)
 
 SALDO LIVRE: Receitas - TotalObrigacoesFixas - TotalGastosPorFonte - Reserva
   TotalGastosPorFonte: SubtractFromUltra=false + InformationalOnly=false (qualquer fonte)
-  Dezembro/2026: Saldo = -R$1.240,79
+  Dezembro/2026: Saldo = -R$743,43 | Janeiro/2027: Saldo = R$2.956,96
 
 INCREMENTO AUTOMATICO FATURA:
   AddEntries(NubankUltra pessoal)   -> UltraInvoiceTotal += amount
   DeleteEntry(NubankUltra pessoal)  -> UltraInvoiceTotal -= amount
-  RegisterObligation                -> NAO incrementa (ja esta em TotalAssinaturas)
+  RegisterObligation (cobrada)      -> UltraInvoiceTotal += FullInvoiceAmount (desde 06/12/2026)
+  UnregisterObligation (desfazer)   -> UltraInvoiceTotal -= FullInvoiceAmount
+  Proximo mes                       -> fatura nasce com os lancamentos copiados que caem no Ultra
+
+PROXIMO MES (CycleRolloverService):
+  Receitas  : so Mensais, no DefaultAmount ?? Amount. Pontuais nao vem.
+  Contas    : parcelas avancam (titulo junto: 04/10 -> 05/10); quitadas somem;
+              IsContract continua apos a ultima com CriticalAlert (renovar).
+  Lancamentos: parcelados com parcelas restantes + IsRecurring. Avulsos nao vem.
+  Nada vem pago/cobrado/recebido.
 
 ---
 
@@ -128,8 +151,16 @@ PUT    /api/cycles/{id}
 POST   /api/cycles/{id}/entries
 PATCH  /api/cycles/{id}/entries/{n}
 DELETE /api/cycles/{id}/entries/{n}
+PATCH  /api/cycles/{id}                      (flags: faturas pagas, reserva, fatura)
+POST   /api/cycles/{id}/incomes
+PATCH  /api/cycles/{id}/incomes/{n}
+DELETE /api/cycles/{id}/incomes/{n}
+POST   /api/cycles/{id}/obligations
 PATCH  /api/cycles/{id}/obligations/{n}
+DELETE /api/cycles/{id}/obligations/{n}
 POST   /api/cycles/{id}/obligations/{n}/register
+POST   /api/cycles/{id}/obligations/{n}/unregister
+DELETE /api/month-cycles/{id}                 (legado: unico jeito de apagar um mes)
 POST   /api/cycles/{id}/next
 POST   /api/import/csv
 
@@ -197,6 +228,8 @@ Vercel apos deploy:
   [x] ModoGuiado: chips de tag + sub-pessoa Xus
   [x] Renomeacao app/->frontend/, src/->backend/
   [x] docs/CONTEXT.md + docs/HISTORY.md
+  [x] Swagger UI (/swagger)
+  [x] Proximo mes refeito + aba Contas + recebidos + Receitas editaveis
 
 ## Proximos Passos
 

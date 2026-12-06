@@ -191,9 +191,46 @@ Commits: Renomeando front, Renomeando back, Renomeando front 2, .gitignore updat
 
 ---
 
+## SESSAO 5 - 05-06/12/2026: Swagger, Proximo Mes, Contas e Recebidos
+
+### Swagger
+- Swashbuckle.AspNetCore.SwaggerUI em /swagger (Development), sobre o /openapi/v1.json
+- GenerateDocumentationFile: os /// <summary> dos controllers viram descricao no Swagger
+
+### Botao Proximo Mes refeito (CycleRolloverService + 7 testes)
+Problemas do /next antigo (Janeiro/2027 tinha nascido errado):
+- CLT de Dez era Pontual (desconto de ferias) -> Janeiro nasceu so com R$900 de receita
+- Titulo das parcelas nao avancava ("Embreagem 04/10" com parcela 5)
+- Recorrentes de terceiros (Netflix Xus, CFT Jaum...) nao eram copiados
+Agora: DefaultAmount na receita, contador no titulo avanca, IsRecurring nos lancamentos,
+IsContract para o aluguel (09/12 avanca e nao some), fatura nasce com os parcelados do Ultra.
+
+### Prova Real: so assinaturas cobradas (decisao do usuario)
+- TotalAssinaturas passou a contar so Paid=true
+- Register agora SOMA na fatura; novo Unregister desfaz (remove lancamento + subtrai)
+- Meses com fatura preenchida (Set, Out, Dez) tiveram as assinaturas marcadas como cobradas
+  para manter o mesmo resultado de antes; Jul/Ago/Nov (fatura 0) ficaram como estavam
+
+### Novas abas / interacoes
+- Aba Contas: check de pago por conta, por fatura (Nubank/Amazon) e reserva; + Conta; valor editavel
+- Valores a Receber: tudo que tem dono e a receber; check por item e "Recebi tudo" por pessoa
+- Receitas: + Receita (ex: 2a parcela do 13o), editar valor, remover
+
+### Colunas novas sem migrations
+- SchemaUpgrader faz ALTER TABLE ADD COLUMN idempotente no startup (banco usa EnsureCreated)
+
+### Dados
+- Dez/2026: Aluguel 08/12 contrato, CLT Mensal c/ DefaultAmount 6.336,05, Elisangela 02/03,
+  Emprestimo Itau com dono Tia, recorrentes marcados, "WellHub Sogra" sem "(repasse Dez)"
+- Jan/2027 recriado: CLT 6.336,05 + CFT 900; Claude Code R$113,85 (dia 04); Seg. Obra R$0;
+  Prime/NuCel/Claude cobradas; 8 lancamentos Nubank (03-05/12); fatura R$1.231,75 (Exata)
+
+---
+
 ## Decisoes Tecnicas Importantes
 
-### Por que NAO incrementar UltraInvoiceTotal no RegisterObligation?
+### [SUBSTITUIDA em 06/12/2026] Por que NAO incrementar UltraInvoiceTotal no RegisterObligation?
+(Hoje a Prova Real so conta assinaturas cobradas e o Register soma na fatura. Ver Sessao 5.)
 A Prova Real funciona assim:
   Diferenca = FaturaTotal - TotalAssinaturas - TotalTerceiros - TotalMeusGastos
 TotalAssinaturas ja usa FullInvoiceAmount da FixedObligation (subtractFromUltraInvoice=true).

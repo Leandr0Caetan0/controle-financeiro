@@ -56,10 +56,12 @@ export function TabNubank({ detail, onUpdated }: Props) {
       o.includeInMyAccounts
     ), [cycle.fixedObligations]);
 
-  async function handleRegisterObligation(oblId: number) {
+  async function handleRegisterObligation(oblId: number, paid: boolean, title: string) {
+    if (paid && !confirm(`Desfazer a cobrança de "${title}"? O valor cheio sai da fatura.`)) return;
     setRegistering(oblId);
     try {
-      await api.registerObligation(cycle.id, oblId);
+      if (paid) await api.unregisterObligation(cycle.id, oblId);
+      else await api.registerObligation(cycle.id, oblId);
       onUpdated();
     } catch (err: unknown) {
       alert(String(err));
@@ -153,7 +155,7 @@ export function TabNubank({ detail, onUpdated }: Props) {
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }} className="card p-4">
           <p className="text-xs text-slate-500 uppercase tracking-wider font-medium mb-1">Assinaturas</p>
           <p className="mono text-2xl font-bold text-orange-600">{brl(reconciliation.totalAssinaturas)}</p>
-          <p className="text-xs text-slate-400 mt-1">valor cheio na fatura</p>
+          <p className="text-xs text-slate-400 mt-1">cobradas na fatura (valor cheio)</p>
         </motion.div>
       </div>
 
@@ -225,11 +227,12 @@ export function TabNubank({ detail, onUpdated }: Props) {
                     </p>
                   </div>
                   <button
-                    onClick={() => { void handleRegisterObligation(o.id); }}
-                    disabled={o.paid || registering === o.id}
+                    onClick={() => { void handleRegisterObligation(o.id, o.paid, o.title); }}
+                    disabled={registering === o.id}
+                    title={o.paid ? 'Clique para desfazer a cobrança' : 'Registrar cobrança: soma o valor cheio na fatura'}
                     className={`ml-4 flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${
                       o.paid
-                        ? 'bg-emerald-50 border-emerald-200 text-emerald-600 cursor-default'
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-600 hover:bg-emerald-100'
                         : atrasada
                           ? 'bg-amber-500 border-amber-500 text-white hover:bg-amber-600 shadow-sm animate-pulse'
                           : registering === o.id

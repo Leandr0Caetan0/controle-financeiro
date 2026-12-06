@@ -11,12 +11,14 @@ import { TabNubank } from './components/tabs/TabNubank';
 import { TabPiques } from './components/tabs/TabPiques';
 import { TabAmazon } from './components/tabs/TabAmazon';
 import { TabXus } from './components/tabs/TabXus';
+import { TabContas } from './components/tabs/TabContas';
 
-type Tab = 'resumo' | 'receitas' | 'receber' | 'nubank' | 'piques' | 'amazon' | 'xus';
+type Tab = 'resumo' | 'receitas' | 'contas' | 'receber' | 'nubank' | 'piques' | 'amazon' | 'xus';
 
 const TABS: { id: Tab; label: string; emoji: string; color: string }[] = [
   { id: 'resumo',   label: 'Resumo',           emoji: '📊', color: 'text-slate-700'  },
   { id: 'receitas', label: 'Receitas',          emoji: '💰', color: 'text-emerald-700'},
+  { id: 'contas',   label: 'Contas',            emoji: '🧾', color: 'text-rose-700'   },
   { id: 'receber',  label: 'Valores a Receber', emoji: '🤝', color: 'text-emerald-700'},
   { id: 'nubank',   label: 'Nubank',            emoji: '🟣', color: 'text-violet-700' },
   { id: 'xus',      label: 'Xus',              emoji: '👩', color: 'text-violet-700' },
@@ -83,6 +85,16 @@ export default function App() {
 
   async function handleCreateNext() {
     if (!selectedId) return;
+    const current = cycles.find(c => c.id === selectedId);
+    const msg = [
+      `Criar o mês seguinte a partir de ${current?.label ?? selectedId}?`,
+      '',
+      '• Receitas mensais no valor normal (pontuais como férias/13º não vêm)',
+      '• Parcelas avançam; as quitadas somem',
+      '• Recorrentes de terceiros e parcelados são copiados',
+      '• Nada vem marcado como pago, cobrado ou recebido',
+    ].join('\n');
+    if (!confirm(msg)) return;
     try {
       const next = await api.createNext(selectedId);
       const updated = await api.getCycles();
@@ -230,10 +242,13 @@ export default function App() {
                 <TabResumo detail={detail} onEditFatura={refresh} />
               )}
               {activeTab === 'receitas' && (
-                <TabReceitas incomes={detail.cycle.incomeItems} />
+                <TabReceitas cycleId={detail.cycle.id} incomes={detail.cycle.incomeItems} onUpdated={refresh} />
+              )}
+              {activeTab === 'contas' && (
+                <TabContas detail={detail} onUpdated={refresh} />
               )}
               {activeTab === 'receber' && (
-                <TabValoresReceber entries={detail.cycle.expenseEntries} />
+                <TabValoresReceber cycleId={detail.cycle.id} entries={detail.cycle.expenseEntries} onUpdated={refresh} />
               )}
               {activeTab === 'nubank' && (
                 <TabNubank detail={detail} onUpdated={refresh} />

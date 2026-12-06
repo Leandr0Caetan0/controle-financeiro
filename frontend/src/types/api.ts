@@ -21,6 +21,8 @@ export interface IncomeItem {
   amount: number;
   recurrence: Recurrence;
   receivedDay?: number | null;
+  /** Valor normal da receita recorrente, usado ao criar o próximo mês. */
+  defaultAmount?: number | null;
   monthCycleId: string;
 }
 
@@ -38,7 +40,10 @@ export interface FixedObligation {
   subtractFromUltraInvoice: boolean;
   criticalAlert: boolean;
   includeInMyAccounts: boolean;
+  /** Assinatura no cartão: cobrada. Demais contas: paga. */
   paid: boolean;
+  /** Contador de contrato (ex: Aluguel 09/12): não some depois da última parcela. */
+  isContract?: boolean;
   monthCycleId: string;
 }
 
@@ -58,6 +63,10 @@ export interface ExpenseEntry {
   subtractFromUltra: boolean;
   informationalOnly: boolean;
   criticalAlert: boolean;
+  /** Copiado automaticamente para o próximo mês. */
+  isRecurring?: boolean;
+  /** Valor a receber já recebido. */
+  received?: boolean;
   monthCycleId: string;
 }
 
@@ -67,6 +76,9 @@ export interface MonthCycle {
   referencePeriod: string;
   ultraInvoiceTotal: number;
   emergencyReserveTarget: number;
+  ultraInvoicePaid?: boolean;
+  amazonInvoicePaid?: boolean;
+  reserveSaved?: boolean;
   incomeItems: IncomeItem[];
   fixedObligations: FixedObligation[];
   expenseEntries: ExpenseEntry[];
@@ -138,4 +150,20 @@ export interface PatchEntryRequest {
   subtractFromUltra?: boolean;
   informationalOnly?: boolean;
   criticalAlert?: boolean;
+  isRecurring?: boolean;
+  received?: boolean;
 }
+
+export interface PatchCycleRequest {
+  ultraInvoiceTotal?: number;
+  emergencyReserveTarget?: number;
+  ultraInvoicePaid?: boolean;
+  amazonInvoicePaid?: boolean;
+  reserveSaved?: boolean;
+}
+
+export type NewIncome = Omit<IncomeItem, 'id' | 'monthCycleId'>;
+export type PatchIncomeRequest = Partial<NewIncome>;
+
+export type NewObligation = Omit<FixedObligation, 'id' | 'monthCycleId' | 'paid'>;
+export type PatchObligationRequest = Partial<Omit<FixedObligation, 'id' | 'monthCycleId'>>;

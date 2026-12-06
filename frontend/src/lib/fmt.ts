@@ -7,6 +7,14 @@ export function brl(value: number): string {
   }).format(value);
 }
 
+/** Lê valor digitado em R$. Aceita "1.340,78", "1340,78" e "1340.78". */
+export function parseMoney(v: string): number | null {
+  const s = v.trim().replace(/^R\$\s*/, '');
+  const normalized = s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s;
+  const n = parseFloat(normalized);
+  return isNaN(n) ? null : n;
+}
+
 /** Retorna classe Tailwind de cor pelo sinal do valor */
 export function signClass(value: number): string {
   if (value > 0) return 'text-emerald-600';

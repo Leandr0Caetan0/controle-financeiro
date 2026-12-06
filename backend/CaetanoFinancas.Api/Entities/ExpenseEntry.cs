@@ -48,6 +48,15 @@ public sealed class ExpenseEntry
     /// <summary>Alerta crítico — destaca o item visualmente.</summary>
     public bool CriticalAlert { get; set; }
 
+    /// <summary>
+    /// Lançamento recorrente (ex: Netflix da Xus, CFT do Jaum, WellHub da Sogra):
+    /// é copiado automaticamente ao criar o próximo mês.
+    /// </summary>
+    public bool IsRecurring { get; set; }
+
+    /// <summary>Valor a receber de terceiro já foi recebido (aba Valores a Receber).</summary>
+    public bool Received { get; set; }
+
     // FK
     public string MonthCycleId { get; set; } = default!;
     public MonthCycle MonthCycle { get; set; } = default!;

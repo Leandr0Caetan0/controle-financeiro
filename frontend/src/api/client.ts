@@ -4,6 +4,13 @@ import type {
   UpdateCycleRequest,
   ExpenseEntry,
   PatchEntryRequest,
+  PatchCycleRequest,
+  IncomeItem,
+  NewIncome,
+  PatchIncomeRequest,
+  FixedObligation,
+  NewObligation,
+  PatchObligationRequest,
 } from '../types/api';
 
 // Em desenvolvimento com proxy Vite: usa '/api' (proxied para localhost:5148)
@@ -61,6 +68,30 @@ export const api = {
     request<void>(`/cycles/${cycleId}/entries/${entryId}`, {
       method: 'DELETE',
     }),
+
+  patchCycle: (id: string, patch: PatchCycleRequest): Promise<unknown> =>
+    request<unknown>(`/cycles/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+
+  addIncome: (cycleId: string, income: NewIncome): Promise<IncomeItem> =>
+    request<IncomeItem>(`/cycles/${cycleId}/incomes`, { method: 'POST', body: JSON.stringify(income) }),
+
+  patchIncome: (cycleId: string, incomeId: number, patch: PatchIncomeRequest): Promise<IncomeItem> =>
+    request<IncomeItem>(`/cycles/${cycleId}/incomes/${incomeId}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+
+  deleteIncome: (cycleId: string, incomeId: number): Promise<void> =>
+    request<void>(`/cycles/${cycleId}/incomes/${incomeId}`, { method: 'DELETE' }),
+
+  addObligation: (cycleId: string, obl: NewObligation): Promise<FixedObligation> =>
+    request<FixedObligation>(`/cycles/${cycleId}/obligations`, { method: 'POST', body: JSON.stringify(obl) }),
+
+  patchObligation: (cycleId: string, oblId: number, patch: PatchObligationRequest): Promise<FixedObligation> =>
+    request<FixedObligation>(`/cycles/${cycleId}/obligations/${oblId}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+
+  deleteObligation: (cycleId: string, oblId: number): Promise<void> =>
+    request<void>(`/cycles/${cycleId}/obligations/${oblId}`, { method: 'DELETE' }),
+
+  unregisterObligation: (cycleId: string, oblId: number): Promise<{ newUltraInvoiceTotal: number }> =>
+    request(`/cycles/${cycleId}/obligations/${oblId}/unregister`, { method: 'POST', body: JSON.stringify({}) }),
 
   registerObligation: (cycleId: string, oblId: number): Promise<{ entryId: number; description: string; amount: number; newUltraInvoiceTotal: number }> =>
     request(`/cycles/${cycleId}/obligations/${oblId}/register`, {

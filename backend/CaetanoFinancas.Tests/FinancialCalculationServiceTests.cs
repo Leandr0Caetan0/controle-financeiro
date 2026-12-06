@@ -5,7 +5,7 @@ using Xunit;
 namespace CaetanoFinancas.Tests;
 
 /// <summary>
-/// 6 testes unitários para FinancialCalculationService.
+/// Testes unitários para FinancialCalculationService.
 /// Nenhum banco de dados envolvido — apenas objetos em memória.
 /// </summary>
 public sealed class FinancialCalculationServiceTests
@@ -36,7 +36,8 @@ public sealed class FinancialCalculationServiceTests
         decimal amount,
         decimal? fullInvoiceAmount = null,
         bool subtractFromUltra = false,
-        bool includeInMyAccounts = true) => new()
+        bool includeInMyAccounts = true,
+        bool paid = true) => new()
     {
         Title = "Obrigação Teste",
         Amount = amount,
@@ -46,6 +47,7 @@ public sealed class FinancialCalculationServiceTests
         Category = "Assinatura",
         SubtractFromUltraInvoice = subtractFromUltra,
         IncludeInMyAccounts = includeInMyAccounts,
+        Paid = paid,
         MonthCycleId = "2026-11"
     };
 
@@ -85,6 +87,28 @@ public sealed class FinancialCalculationServiceTests
         Assert.Equal(50m,  result.TotalAssinaturas);
         Assert.Equal(80m,  result.TotalTerceiros);
         Assert.Equal(170m, result.TotalMeusGastos);
+    }
+
+    // ════════════════════════════════════════════════════════════════════════
+    // TESTE 1b — Prova Real: assinatura ainda não cobrada não é descontada
+    // ════════════════════════════════════════════════════════════════════════
+
+    [Fact]
+    public void UltraReconciliation_AssinaturaNaoCobrada_NaoEntraEmTotalAssinaturas()
+    {
+        // Fatura parcial: 50 (cobrada) + 170 (meus gastos) = 220.
+        // A assinatura de 30 ainda não foi cobrada: não pode ser descontada.
+        var obligations = new[]
+        {
+            Obligation(50m, fullInvoiceAmount: 50m, subtractFromUltra: true, paid: true),
+            Obligation(30m, fullInvoiceAmount: 30m, subtractFromUltra: true, paid: false),
+        };
+        var entries = new[] { Expense(170m) };
+
+        var result = _svc.CalculateUltraReconciliation(220m, obligations, entries);
+
+        Assert.Equal(50m, result.TotalAssinaturas);
+        Assert.Equal(ReconciliationStatus.Exata, result.Status);
     }
 
     // ════════════════════════════════════════════════════════════════════════

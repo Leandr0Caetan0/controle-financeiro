@@ -15,19 +15,15 @@ namespace CaetanoFinancas.Api.Controllers;
 [Route("api/cycles")]
 public class CyclesController : ControllerBase
 {
-    private static readonly string[] MonthNames =
-    {
-        "Janeiro","Fevereiro","Março","Abril","Maio","Junho",
-        "Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"
-    };
-
     private readonly AppDbContext _db;
     private readonly FinancialCalculationService _svc;
+    private readonly CycleRolloverService _rollover;
 
-    public CyclesController(AppDbContext db, FinancialCalculationService svc)
+    public CyclesController(AppDbContext db, FinancialCalculationService svc, CycleRolloverService rollover)
     {
         _db = db;
         _svc = svc;
+        _rollover = rollover;
     }
 
     /// <summary>Lista todos os ciclos mensais com o resumo calculado (saldo livre, totais).</summary>
@@ -130,6 +126,77 @@ public class CyclesController : ControllerBase
         return Ok(cycle);
     }
 
+    /// <summary>
+    /// Atualiza campos soltos do ciclo sem mexer em receitas/contas:
+    /// ultraInvoiceTotal, emergencyReserveTarget, ultraInvoicePaid, amazonInvoicePaid, reserveSaved.
+    /// </summary>
+    [HttpPatch("{id}")]
+    public async Task<IActionResult> PatchCycle(string id, [FromBody] PatchCycleRequest patch)
+    {
+        var cycle = await _db.MonthCycles.FindAsync(id);
+        if (cycle is null) return NotFound();
+
+        if (patch.UltraInvoiceTotal is not null)      cycle.UltraInvoiceTotal      = patch.UltraInvoiceTotal.Value;
+        if (patch.EmergencyReserveTarget is not null) cycle.EmergencyReserveTarget = patch.EmergencyReserveTarget.Value;
+        if (patch.UltraInvoicePaid is not null)       cycle.UltraInvoicePaid       = patch.UltraInvoicePaid.Value;
+        if (patch.AmazonInvoicePaid is not null)      cycle.AmazonInvoicePaid      = patch.AmazonInvoicePaid.Value;
+        if (patch.ReserveSaved is not null)           cycle.ReserveSaved           = patch.ReserveSaved.Value;
+
+        await _db.SaveChangesAsync();
+        return Ok(new
+        {
+            cycle.Id, cycle.UltraInvoiceTotal, cycle.EmergencyReserveTarget,
+            cycle.UltraInvoicePaid, cycle.AmazonInvoicePaid, cycle.ReserveSaved,
+        });
+    }
+
+    // ── Receitas ─────────────────────────────────────────────────────────────
+
+    /// <summary>Adiciona uma receita ao ciclo (ex: 2ª parcela do 13º, lançada manualmente).</summary>
+    [HttpPost("{id}/incomes")]
+    public async Task<IActionResult> AddIncome(string id, [FromBody] IncomeItem income)
+    {
+        if (await _db.MonthCycles.FindAsync(id) is null) return NotFound();
+
+        income.Id = 0;
+        income.MonthCycleId = id;
+        _db.IncomeItems.Add(income);
+        await _db.SaveChangesAsync();
+        return Created($"/api/cycles/{id}/incomes/{income.Id}", income);
+    }
+
+    /// <summary>Edita parcialmente uma receita (título, categoria, valor, valor normal, recorrência, dia).</summary>
+    [HttpPatch("{id}/incomes/{incomeId:int}")]
+    public async Task<IActionResult> PatchIncome(string id, int incomeId, [FromBody] PatchIncomeRequest patch)
+    {
+        var income = await _db.IncomeItems.FirstOrDefaultAsync(i => i.Id == incomeId && i.MonthCycleId == id);
+        if (income is null) return NotFound();
+
+        if (patch.Title is not null)         income.Title         = patch.Title;
+        if (patch.Category is not null)      income.Category      = patch.Category.Value;
+        if (patch.Amount is not null)        income.Amount        = patch.Amount.Value;
+        if (patch.DefaultAmount is not null) income.DefaultAmount = patch.DefaultAmount;
+        if (patch.Recurrence is not null)    income.Recurrence    = patch.Recurrence.Value;
+        if (patch.ReceivedDay is not null)   income.ReceivedDay   = patch.ReceivedDay;
+
+        await _db.SaveChangesAsync();
+        return Ok(income);
+    }
+
+    /// <summary>Remove uma receita do ciclo.</summary>
+    [HttpDelete("{id}/incomes/{incomeId:int}")]
+    public async Task<IActionResult> DeleteIncome(string id, int incomeId)
+    {
+        var income = await _db.IncomeItems.FirstOrDefaultAsync(i => i.Id == incomeId && i.MonthCycleId == id);
+        if (income is null) return NotFound();
+
+        _db.IncomeItems.Remove(income);
+        await _db.SaveChangesAsync();
+        return NoContent();
+    }
+
+    // ── Lançamentos ──────────────────────────────────────────────────────────
+
     /// <summary>Adiciona um ou vários lançamentos. Gastos pessoais NubankUltra incrementam UltraInvoiceTotal automaticamente.</summary>
     [HttpPost("{id}/entries")]
     public async Task<IActionResult> AddEntries(string id, [FromBody] List<ExpenseEntry> entries)
@@ -178,6 +245,8 @@ public class CyclesController : ControllerBase
         if (patch.SubtractFromUltra is not null)  entry.SubtractFromUltra  = patch.SubtractFromUltra.Value;
         if (patch.InformationalOnly is not null)  entry.InformationalOnly  = patch.InformationalOnly.Value;
         if (patch.CriticalAlert is not null)      entry.CriticalAlert      = patch.CriticalAlert.Value;
+        if (patch.IsRecurring is not null)        entry.IsRecurring        = patch.IsRecurring.Value;
+        if (patch.Received is not null)           entry.Received           = patch.Received.Value;
 
         await _db.SaveChangesAsync();
         return Ok(entry);
@@ -207,33 +276,70 @@ public class CyclesController : ControllerBase
         return NoContent();
     }
 
-    /// <summary>Atualiza flags de uma obrigação fixa: subtractFromUltraInvoice, paid, includeInMyAccounts, criticalAlert.</summary>
+    // ── Contas fixas / assinaturas ──────────────────────────────────────────
+
+    /// <summary>Adiciona uma conta fixa ou assinatura ao ciclo (ex: Claude Code, Seg. Obra).</summary>
+    [HttpPost("{id}/obligations")]
+    public async Task<IActionResult> AddObligation(string id, [FromBody] FixedObligation obl)
+    {
+        if (await _db.MonthCycles.FindAsync(id) is null) return NotFound();
+
+        obl.Id = 0;
+        obl.MonthCycleId = id;
+        obl.Paid = false;
+        _db.FixedObligations.Add(obl);
+        await _db.SaveChangesAsync();
+        return Created($"/api/cycles/{id}/obligations/{obl.Id}", obl);
+    }
+
+    /// <summary>
+    /// Edita parcialmente uma conta fixa. "paid" aqui só troca a marcação (não mexe na fatura):
+    /// para assinaturas do cartão use register/unregister.
+    /// </summary>
     [HttpPatch("{id}/obligations/{oblId:int}")]
-    public async Task<IActionResult> PatchObligation(string id, int oblId, [FromBody] System.Text.Json.JsonElement patch)
+    public async Task<IActionResult> PatchObligation(string id, int oblId, [FromBody] PatchObligationRequest patch)
     {
         var obl = await _db.FixedObligations
             .FirstOrDefaultAsync(o => o.Id == oblId && o.MonthCycleId == id);
         if (obl is null) return NotFound();
 
-        if (patch.TryGetProperty("subtractFromUltraInvoice", out var stfi) &&
-            (stfi.ValueKind == System.Text.Json.JsonValueKind.True || stfi.ValueKind == System.Text.Json.JsonValueKind.False))
-            obl.SubtractFromUltraInvoice = stfi.GetBoolean();
-        if (patch.TryGetProperty("paid", out var paid))
-            obl.Paid = paid.GetBoolean();
-        if (patch.TryGetProperty("includeInMyAccounts", out var inc))
-            obl.IncludeInMyAccounts = inc.GetBoolean();
-        if (patch.TryGetProperty("criticalAlert", out var ca))
-            obl.CriticalAlert = ca.GetBoolean();
+        if (patch.Title is not null)                    obl.Title                    = patch.Title;
+        if (patch.Amount is not null)                   obl.Amount                   = patch.Amount.Value;
+        if (patch.FullInvoiceAmount is not null)        obl.FullInvoiceAmount        = patch.FullInvoiceAmount;
+        if (patch.SplitPeople is not null)              obl.SplitPeople              = patch.SplitPeople;
+        if (patch.DueDay is not null)                   obl.DueDay                   = patch.DueDay.Value;
+        if (patch.Source is not null)                   obl.Source                   = patch.Source.Value;
+        if (patch.Category is not null)                 obl.Category                 = patch.Category;
+        if (patch.InstallmentCurrent is not null)       obl.InstallmentCurrent       = patch.InstallmentCurrent;
+        if (patch.InstallmentTotal is not null)         obl.InstallmentTotal         = patch.InstallmentTotal;
+        if (patch.SubtractFromUltraInvoice is not null) obl.SubtractFromUltraInvoice = patch.SubtractFromUltraInvoice.Value;
+        if (patch.IncludeInMyAccounts is not null)      obl.IncludeInMyAccounts      = patch.IncludeInMyAccounts.Value;
+        if (patch.CriticalAlert is not null)            obl.CriticalAlert            = patch.CriticalAlert.Value;
+        if (patch.IsContract is not null)               obl.IsContract               = patch.IsContract.Value;
+        if (patch.Paid is not null)                     obl.Paid                     = patch.Paid.Value;
 
         await _db.SaveChangesAsync();
         return Ok(obl);
     }
 
+    /// <summary>Remove uma conta fixa do ciclo.</summary>
+    [HttpDelete("{id}/obligations/{oblId:int}")]
+    public async Task<IActionResult> DeleteObligation(string id, int oblId)
+    {
+        var obl = await _db.FixedObligations
+            .FirstOrDefaultAsync(o => o.Id == oblId && o.MonthCycleId == id);
+        if (obl is null) return NotFound();
+
+        _db.FixedObligations.Remove(obl);
+        await _db.SaveChangesAsync();
+        return NoContent();
+    }
+
     /// <summary>
-    /// Registra que uma assinatura do Nubank foi cobrada hoje:
-    /// cria um ExpenseEntry InformationalOnly com o FullInvoiceAmount (ou Amount),
-    /// marca a obrigação como Paid=true (409 se já estiver paga) e NÃO altera
-    /// UltraInvoiceTotal, pois o valor já entra em TotalAssinaturas na Prova Real.
+    /// Registra que uma assinatura do Nubank foi cobrada hoje: cria um ExpenseEntry
+    /// InformationalOnly com o FullInvoiceAmount (ou Amount), marca Paid=true (409 se já
+    /// estiver) e soma o valor cheio em UltraInvoiceTotal. A Prova Real só desconta
+    /// assinaturas cobradas, então fatura e TotalAssinaturas sobem juntas.
     /// </summary>
     [HttpPost("{id}/obligations/{oblId:int}/register")]
     public async Task<IActionResult> RegisterObligation(string id, int oblId)
@@ -270,8 +376,10 @@ public class CyclesController : ControllerBase
         };
         _db.ExpenseEntries.Add(entry);
 
-        // NÃO incrementa UltraInvoiceTotal: o FullInvoiceAmount já é descontado em TotalAssinaturas
-        // na Prova Real via CalculateUltraReconciliation. Incrementar aqui causaria dupla contagem.
+        // A cobrança entra na fatura: soma o valor cheio. A Prova Real desconta assinaturas
+        // com Paid=true (TotalAssinaturas), então os dois lados sobem juntos e ela continua fechando.
+        if (obl.SubtractFromUltraInvoice)
+            cycle.UltraInvoiceTotal += invoiceAmount;
 
         // Marca como paga para não registrar duas vezes
         obl.Paid = true;
@@ -287,7 +395,46 @@ public class CyclesController : ControllerBase
         });
     }
 
-    /// <summary>Cria o ciclo do mês seguinte: fatura zerada, mesma reserva, clona receitas mensais e obrigações fixas (avança parcelas e descarta as finalizadas). 409 se já existir.</summary>
+    /// <summary>
+    /// Desfaz o registro de cobrança de uma assinatura: remove o lançamento informativo
+    /// criado pelo register, subtrai o valor da fatura e marca Paid=false (409 se não estiver registrada).
+    /// </summary>
+    [HttpPost("{id}/obligations/{oblId:int}/unregister")]
+    public async Task<IActionResult> UnregisterObligation(string id, int oblId)
+    {
+        var cycle = await _db.MonthCycles.FindAsync(id);
+        if (cycle is null) return NotFound(new { error = $"Ciclo '{id}' não existe." });
+
+        var obl = await _db.FixedObligations
+            .FirstOrDefaultAsync(o => o.Id == oblId && o.MonthCycleId == id);
+        if (obl is null) return NotFound(new { error = $"Obrigação {oblId} não encontrada." });
+
+        if (!obl.Paid)
+            return Conflict(new { error = "Esta assinatura ainda não foi registrada." });
+
+        var invoiceAmount = obl.FullInvoiceAmount ?? obl.Amount;
+
+        var entry = await _db.ExpenseEntries
+            .Where(e => e.MonthCycleId == id && e.InformationalOnly && e.OwnerId == null &&
+                        e.Description == obl.Title && e.Source == obl.Source)
+            .OrderByDescending(e => e.Id)
+            .FirstOrDefaultAsync();
+        if (entry is not null) _db.ExpenseEntries.Remove(entry);
+
+        if (obl.SubtractFromUltraInvoice)
+            cycle.UltraInvoiceTotal = Math.Max(0m, cycle.UltraInvoiceTotal - invoiceAmount);
+
+        obl.Paid = false;
+        await _db.SaveChangesAsync();
+        return Ok(new { newUltraInvoiceTotal = cycle.UltraInvoiceTotal });
+    }
+
+    /// <summary>
+    /// Cria o ciclo do mês seguinte (regras em CycleRolloverService): receitas mensais no
+    /// valor normal, contas fixas com parcelas avançadas (as quitadas somem, contratos
+    /// continuam com alerta), lançamentos parcelados/recorrentes copiados e nada marcado
+    /// como pago/recebido. 409 se o mês já existir.
+    /// </summary>
     [HttpPost("{id}/next")]
     public async Task<IActionResult> CreateNext(string id)
     {
@@ -299,114 +446,14 @@ public class CyclesController : ControllerBase
 
         if (current is null) return NotFound();
 
-        // Calcular próximo mês
-        var nextDate = current.ReferencePeriod.AddMonths(1);
-        var nextId = nextDate.ToString("yyyy-MM");
+        var next = _rollover.BuildNext(current);
 
-        if (await _db.MonthCycles.AnyAsync(c => c.Id == nextId))
-            return Conflict(new { message = $"Ciclo {nextId} já existe." });
+        if (await _db.MonthCycles.AnyAsync(c => c.Id == next.Id))
+            return Conflict(new { message = $"Ciclo {next.Id} já existe." });
 
-        var nextLabel = $"{MonthNames[nextDate.Month - 1]} {nextDate.Year}";
-
-        var nextCycle = new MonthCycle
-        {
-            Id = nextId,
-            Label = nextLabel,
-            ReferencePeriod = nextDate,
-            UltraInvoiceTotal = 0m,
-            EmergencyReserveTarget = current.EmergencyReserveTarget
-        };
-        _db.MonthCycles.Add(nextCycle);
-
-        // Clonar receitas mensais
-        foreach (var income in current.IncomeItems.Where(i => i.Recurrence == Recurrence.Mensal))
-        {
-            _db.IncomeItems.Add(new IncomeItem
-            {
-                Title = income.Title,
-                Category = income.Category,
-                Amount = income.Amount,
-                Recurrence = income.Recurrence,
-                ReceivedDay = income.ReceivedDay,
-                MonthCycleId = nextId
-            });
-        }
-
-        // Clonar obrigações fixas (incrementar parcelas, remover finalizadas)
-        foreach (var obl in current.FixedObligations)
-        {
-            if (obl.InstallmentCurrent.HasValue && obl.InstallmentTotal.HasValue)
-            {
-                if (obl.InstallmentCurrent >= obl.InstallmentTotal)
-                    continue; // parcela finalizada — não clonar
-
-                _db.FixedObligations.Add(new FixedObligation
-                {
-                    Title = obl.Title,
-                    Amount = obl.Amount,
-                    FullInvoiceAmount = obl.FullInvoiceAmount,
-                    SplitPeople = obl.SplitPeople,
-                    DueDay = obl.DueDay,
-                    Source = obl.Source,
-                    Category = obl.Category,
-                    InstallmentCurrent = obl.InstallmentCurrent + 1,
-                    InstallmentTotal = obl.InstallmentTotal,
-                    SubtractFromUltraInvoice = obl.SubtractFromUltraInvoice,
-                    CriticalAlert = obl.CriticalAlert,
-                    IncludeInMyAccounts = obl.IncludeInMyAccounts,
-                    Paid = false,
-                    MonthCycleId = nextId
-                });
-            }
-            else
-            {
-                // Sem parcela: obrigação recorrente mensal
-                _db.FixedObligations.Add(new FixedObligation
-                {
-                    Title = obl.Title,
-                    Amount = obl.Amount,
-                    FullInvoiceAmount = obl.FullInvoiceAmount,
-                    SplitPeople = obl.SplitPeople,
-                    DueDay = obl.DueDay,
-                    Source = obl.Source,
-                    Category = obl.Category,
-                    SubtractFromUltraInvoice = obl.SubtractFromUltraInvoice,
-                    CriticalAlert = obl.CriticalAlert,
-                    IncludeInMyAccounts = obl.IncludeInMyAccounts,
-                    Paid = false,
-                    MonthCycleId = nextId
-                });
-            }
-        }
-
-        // Clonar lançamentos parcelados (somente os com InstallmentCurrent < Total)
-        foreach (var entry in current.ExpenseEntries
-            .Where(e => e.InstallmentCurrent.HasValue && e.InstallmentTotal.HasValue))
-        {
-            if (entry.InstallmentCurrent >= entry.InstallmentTotal)
-                continue; // parcela finalizada
-
-            _db.ExpenseEntries.Add(new ExpenseEntry
-            {
-                Description = entry.Description,
-                Amount = entry.Amount,
-                Date = nextDate,
-                DueDay = entry.DueDay,
-                Source = entry.Source,
-                OwnerId = entry.OwnerId,
-                SubTag = entry.SubTag,
-                Tag = entry.Tag,
-                InstallmentCurrent = entry.InstallmentCurrent + 1,
-                InstallmentTotal = entry.InstallmentTotal,
-                SubtractFromUltra = entry.SubtractFromUltra,
-                InformationalOnly = entry.InformationalOnly,
-                CriticalAlert = entry.CriticalAlert,
-                MonthCycleId = nextId
-            });
-        }
-
+        _db.MonthCycles.Add(next);
         await _db.SaveChangesAsync();
 
-        return Created($"/api/cycles/{nextId}", new { id = nextId, label = nextLabel });
+        return Created($"/api/cycles/{next.Id}", new { id = next.Id, label = next.Label });
     }
 }

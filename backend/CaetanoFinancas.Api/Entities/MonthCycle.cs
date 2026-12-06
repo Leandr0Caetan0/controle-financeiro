@@ -20,6 +20,15 @@ public sealed class MonthCycle
     /// <summary>Meta de reserva de emergência para o mês.</summary>
     public decimal EmergencyReserveTarget { get; set; }
 
+    /// <summary>Fatura do Nubank Ultra deste ciclo já foi paga (aba Contas).</summary>
+    public bool UltraInvoicePaid { get; set; }
+
+    /// <summary>Fatura do cartão Amazon deste ciclo já foi paga (aba Contas).</summary>
+    public bool AmazonInvoicePaid { get; set; }
+
+    /// <summary>Reserva de emergência do mês já foi separada (aba Contas).</summary>
+    public bool ReserveSaved { get; set; }
+
     // Navegação
     public List<IncomeItem> IncomeItems { get; set; } = [];
     public List<FixedObligation> FixedObligations { get; set; } = [];

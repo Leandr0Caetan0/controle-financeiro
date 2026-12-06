@@ -47,7 +47,7 @@ public sealed class FinancialCalculationService
     ///
     /// Fórmula:
     ///   Diferença = FaturaTotal
-    ///             - Σ FullInvoiceAmount  [FixedObligations: SubtractFromUltraInvoice=true]
+    ///             - Σ FullInvoiceAmount  [FixedObligations: SubtractFromUltraInvoice=true, Paid=true]
     ///             - Σ Amount             [ExpenseEntries: Source=NubankUltra, SubtractFromUltra=true, !InformationalOnly]
     ///             - Σ Amount             [ExpenseEntries: Source=NubankUltra, SubtractFromUltra=false, !InformationalOnly]
     ///
@@ -61,9 +61,11 @@ public sealed class FinancialCalculationService
         IEnumerable<FixedObligation> fixedObligations,
         IEnumerable<ExpenseEntry> expenseEntries)
     {
-        // Assinaturas: valor cheio na fatura (antes de dividir)
+        // Assinaturas: valor cheio na fatura (antes de dividir), SÓ as já cobradas (Paid).
+        // Assim a Prova Real fecha no meio do ciclo, com a fatura parcial: uma assinatura
+        // ainda não cobrada não está na fatura e não pode ser descontada dela.
         var totalAssinaturas = fixedObligations
-            .Where(f => f.SubtractFromUltraInvoice)
+            .Where(f => f.SubtractFromUltraInvoice && f.Paid)
             .Sum(f => f.FullInvoiceAmount ?? f.Amount);
 
         var ultraEntries = expenseEntries

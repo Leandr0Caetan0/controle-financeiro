@@ -43,7 +43,17 @@ public sealed class FixedObligation
     /// <summary>Incluir este item nos meus saldos/contas pessoais.</summary>
     public bool IncludeInMyAccounts { get; set; }
 
+    /// <summary>
+    /// Assinatura no cartão: já foi cobrada na fatura (botão Registrar).
+    /// Demais contas: já foi paga (aba Contas).
+    /// </summary>
     public bool Paid { get; set; }
+
+    /// <summary>
+    /// Contador de contrato (ex: Aluguel 09/12). Avança como parcela, mas NÃO some
+    /// depois da última: continua no mês seguinte com alerta de renovação.
+    /// </summary>
+    public bool IsContract { get; set; }
 
     // FK
     public string MonthCycleId { get; set; } = default!;

@@ -7,6 +7,7 @@ namespace CaetanoFinancas.Api.Infrastructure;
 /// Seed inicial: Jul/2026 → Dez/2026 com dados reais da planilha Controle Financeiro.
 /// NOTA: Para re-executar, apague caetanofinancas.db antes de iniciar a API.
 /// Última atualização: 22/11/2026 — Nubank até 21/11, Piques até 20/11.
+/// 06/12/2026: aluguel como contrato, CLT de Dez com valor normal, recorrentes de terceiros marcados.
 /// </summary>
 public static class DbSeeder
 {
@@ -58,6 +59,7 @@ public static class DbSeeder
                 EmergencyReserveTarget = 300.00m,
             });
 
+            // (assinaturas com SubtractFromUltraInvoice já estão cobradas nos meses do seed: Paid=true)
             // ── Receitas ─────────────────────────────────────────────────────
             if (month == 11)
             {
@@ -73,7 +75,8 @@ public static class DbSeeder
             }
             else if (month == 12)
             {
-                db.IncomeItems.Add(new IncomeItem { Title = "CLT Líquido Próprio",        Category = IncomeCategory.Clt,    Amount = 5_287.72m, Recurrence = Recurrence.Pontual, ReceivedDay = 5,  MonthCycleId = cycleId });
+                // CLT com desconto das férias; DefaultAmount = valor normal usado ao criar Janeiro
+                db.IncomeItems.Add(new IncomeItem { Title = "CLT Líquido",                Category = IncomeCategory.Clt,    Amount = 5_287.72m, DefaultAmount = 6_336.05m, Recurrence = Recurrence.Mensal, ReceivedDay = 5,  MonthCycleId = cycleId });
                 db.IncomeItems.Add(new IncomeItem { Title = "CFT Jaum",                   Category = IncomeCategory.Cft,    Amount = 900.00m,   Recurrence = Recurrence.Mensal,  ReceivedDay = 9,  MonthCycleId = cycleId });
                 db.IncomeItems.Add(new IncomeItem { Title = "Sobra Mês Anterior (Nov)",   Category = IncomeCategory.Outros, Amount = 2_200.00m, Recurrence = Recurrence.Pontual, ReceivedDay = 1,  MonthCycleId = cycleId });
             }
@@ -95,11 +98,13 @@ public static class DbSeeder
     {
         int puntoInst = month + 1;
         int itauInst  = 32 - (12 - month);
+        int aluguelInst = month - 4; // contrato: Dez/2026 = 08/12, Jan/2027 = 09/12
 
         db.FixedObligations.Add(new FixedObligation
         {
-            Title = "Aluguel — Venc. dia 10", Amount = 800.00m, DueDay = 10,
+            Title = $"Aluguel {aluguelInst:D2}/12 — Venc. dia 10", Amount = 800.00m, DueDay = 10,
             Source = ExpenseSource.Piques, Category = "Moradia",
+            InstallmentCurrent = aluguelInst, InstallmentTotal = 12, IsContract = true,
             SubtractFromUltraInvoice = false, CriticalAlert = false, IncludeInMyAccounts = true, Paid = false, MonthCycleId = cycleId
         });
 
@@ -116,7 +121,7 @@ public static class DbSeeder
         {
             Title = "Amazon Prime — Dia 02", Amount = 19.90m, FullInvoiceAmount = 19.90m,
             DueDay = 2, Source = ExpenseSource.NubankUltra, Category = "Streaming",
-            SubtractFromUltraInvoice = true, CriticalAlert = false, IncludeInMyAccounts = true, Paid = false, MonthCycleId = cycleId
+            SubtractFromUltraInvoice = true, CriticalAlert = false, IncludeInMyAccounts = true, Paid = true, MonthCycleId = cycleId
         });
 
         // Netflix ÷ 2 — Dia 12
@@ -124,7 +129,7 @@ public static class DbSeeder
         {
             Title = "Netflix (÷2) — Dia 12", Amount = 29.95m, FullInvoiceAmount = 59.90m, SplitPeople = 2,
             DueDay = 12, Source = ExpenseSource.NubankUltra, Category = "Streaming",
-            SubtractFromUltraInvoice = true, CriticalAlert = false, IncludeInMyAccounts = true, Paid = false, MonthCycleId = cycleId
+            SubtractFromUltraInvoice = true, CriticalAlert = false, IncludeInMyAccounts = true, Paid = true, MonthCycleId = cycleId
         });
 
         // Spotify ÷ 6 — Dia 20 (cobrado em 20/11 — SubtractFromUltraInvoice=true: valor cheio entra na Prova Real)
@@ -132,7 +137,7 @@ public static class DbSeeder
         {
             Title = "Spotify (÷6) — Dia 20", Amount = 6.82m, FullInvoiceAmount = 40.90m, SplitPeople = 6,
             DueDay = 20, Source = ExpenseSource.NubankUltra, Category = "Streaming",
-            SubtractFromUltraInvoice = true, CriticalAlert = false, IncludeInMyAccounts = true, Paid = false, MonthCycleId = cycleId
+            SubtractFromUltraInvoice = true, CriticalAlert = false, IncludeInMyAccounts = true, Paid = true, MonthCycleId = cycleId
         });
 
         // Disney+ ÷ 4 — Dia 23 (SubtractFromUltraInvoice=false até incluir na fórmula)
@@ -148,7 +153,7 @@ public static class DbSeeder
         {
             Title = "YouTube Premium — Dia 18", Amount = 26.90m, FullInvoiceAmount = 26.90m,
             DueDay = 18, Source = ExpenseSource.NubankUltra, Category = "Streaming",
-            SubtractFromUltraInvoice = true, CriticalAlert = false, IncludeInMyAccounts = true, Paid = false, MonthCycleId = cycleId
+            SubtractFromUltraInvoice = true, CriticalAlert = false, IncludeInMyAccounts = true, Paid = true, MonthCycleId = cycleId
         });
 
         // NuCel — Dia 04
@@ -156,7 +161,7 @@ public static class DbSeeder
         {
             Title = "NuCel — Dia 04", Amount = 30.00m, FullInvoiceAmount = 30.00m,
             DueDay = 4, Source = ExpenseSource.NubankUltra, Category = "Telefonia",
-            SubtractFromUltraInvoice = true, CriticalAlert = false, IncludeInMyAccounts = true, Paid = false, MonthCycleId = cycleId
+            SubtractFromUltraInvoice = true, CriticalAlert = false, IncludeInMyAccounts = true, Paid = true, MonthCycleId = cycleId
         });
 
         // WellHub — Dia 11 (minha parte)
@@ -164,7 +169,7 @@ public static class DbSeeder
         {
             Title = "WellHub — Dia 11", Amount = 59.99m, FullInvoiceAmount = 59.99m,
             DueDay = 11, Source = ExpenseSource.NubankUltra, Category = "Saúde",
-            SubtractFromUltraInvoice = true, CriticalAlert = false, IncludeInMyAccounts = true, Paid = false, MonthCycleId = cycleId
+            SubtractFromUltraInvoice = true, CriticalAlert = false, IncludeInMyAccounts = true, Paid = true, MonthCycleId = cycleId
         });
 
         // Copel — Venc. 10
@@ -238,10 +243,10 @@ public static class DbSeeder
         // ── Xus (SubtractFromUltra=true: aparecem na fatura Ultra, Xus paga de volta) ──
 
         // [J] Disney+ de Xus — Informativo
-        db.ExpenseEntries.Add(new ExpenseEntry { Description = "Disney+ [J] Xus", Amount = 16.73m, Date = dec, DueDay = 23, Source = ExpenseSource.NubankUltra, OwnerId = "xus", SubTag = Entities.SubTag.J, Tag = "Streaming", SubtractFromUltra = false, InformationalOnly = true, CriticalAlert = false, MonthCycleId = cycleId });
+        db.ExpenseEntries.Add(new ExpenseEntry { Description = "Disney+ [J] Xus", Amount = 16.73m, Date = dec, DueDay = 23, Source = ExpenseSource.NubankUltra, OwnerId = "xus", SubTag = Entities.SubTag.J, Tag = "Streaming", SubtractFromUltra = false, InformationalOnly = true, CriticalAlert = false, IsRecurring = true, MonthCycleId = cycleId });
 
         // Netflix Xus — Informativo
-        db.ExpenseEntries.Add(new ExpenseEntry { Description = "Netflix Xus", Amount = 29.95m, Date = dec, DueDay = 12, Source = ExpenseSource.NubankUltra, OwnerId = "xus", SubTag = null, Tag = "Streaming", SubtractFromUltra = false, InformationalOnly = true, CriticalAlert = false, MonthCycleId = cycleId });
+        db.ExpenseEntries.Add(new ExpenseEntry { Description = "Netflix Xus", Amount = 29.95m, Date = dec, DueDay = 12, Source = ExpenseSource.NubankUltra, OwnerId = "xus", SubTag = null, Tag = "Streaming", SubtractFromUltra = false, InformationalOnly = true, CriticalAlert = false, IsRecurring = true, MonthCycleId = cycleId });
 
         // Compras pessoais Xus no Nubank — SubtractFromUltra=true
         db.ExpenseEntries.Add(new ExpenseEntry { Description = "RiHappy - 02/02", Amount = 107.49m, Date = new DateOnly(2026, 11, 5), Source = ExpenseSource.NubankUltra, OwnerId = "xus", SubTag = null, Tag = "Compras", SubtractFromUltra = true, InformationalOnly = false, CriticalAlert = false, MonthCycleId = cycleId });
@@ -254,13 +259,13 @@ public static class DbSeeder
         db.ExpenseEntries.Add(new ExpenseEntry { Description = "½ Vacina Lara - Unimed", Amount = 403.75m, Date = new DateOnly(2026, 11, 21), Source = ExpenseSource.NubankUltra, OwnerId = "xus", SubTag = null, Tag = "Saúde", SubtractFromUltra = true, InformationalOnly = false, CriticalAlert = false, MonthCycleId = cycleId });
 
         // Spotify Jaum + Thais — Informativo: cotas de Jaum/Thais (pago via Pix, não pela fatura Ultra)
-        db.ExpenseEntries.Add(new ExpenseEntry { Description = "Spotify Jaum + Thais", Amount = 13.64m, Date = dec, DueDay = 20, Source = ExpenseSource.NubankUltra, OwnerId = "jaum", SubTag = Entities.SubTag.J, Tag = "Streaming", SubtractFromUltra = false, InformationalOnly = true, CriticalAlert = false, MonthCycleId = cycleId });
+        db.ExpenseEntries.Add(new ExpenseEntry { Description = "Spotify Jaum + Thais", Amount = 13.64m, Date = dec, DueDay = 20, Source = ExpenseSource.NubankUltra, OwnerId = "jaum", SubTag = Entities.SubTag.J, Tag = "Streaming", SubtractFromUltra = false, InformationalOnly = true, CriticalAlert = false, IsRecurring = true, MonthCycleId = cycleId });
 
         // CFT Jaum — recebido via Pix diretamente, não passa pela fatura do Nubank Ultra
-        db.ExpenseEntries.Add(new ExpenseEntry { Description = "CFT Responsabilidade Técnica (Jaum)", Amount = 900.00m, Date = dec, DueDay = 9, Source = ExpenseSource.NubankUltra, OwnerId = "jaum", SubTag = Entities.SubTag.J, Tag = "Repasse", SubtractFromUltra = false, InformationalOnly = true, CriticalAlert = false, MonthCycleId = cycleId });
+        db.ExpenseEntries.Add(new ExpenseEntry { Description = "CFT Responsabilidade Técnica (Jaum)", Amount = 900.00m, Date = dec, DueDay = 9, Source = ExpenseSource.NubankUltra, OwnerId = "jaum", SubTag = Entities.SubTag.J, Tag = "Repasse", SubtractFromUltra = false, InformationalOnly = true, CriticalAlert = false, IsRecurring = true, MonthCycleId = cycleId });
 
         // WellHub Sogra — Informativo
-        db.ExpenseEntries.Add(new ExpenseEntry { Description = "WellHub Sogra (repasse Dez)", Amount = 59.99m, Date = dec, DueDay = 26, Source = ExpenseSource.NubankUltra, OwnerId = "sogra", SubTag = Entities.SubTag.C, Tag = "Saúde", SubtractFromUltra = false, InformationalOnly = true, CriticalAlert = false, MonthCycleId = cycleId });
+        db.ExpenseEntries.Add(new ExpenseEntry { Description = "WellHub Sogra", Amount = 59.99m, Date = dec, DueDay = 26, Source = ExpenseSource.NubankUltra, OwnerId = "sogra", SubTag = Entities.SubTag.C, Tag = "Saúde", SubtractFromUltra = false, InformationalOnly = true, CriticalAlert = false, IsRecurring = true, MonthCycleId = cycleId });
 
         // Geovane — Nubank
         db.ExpenseEntries.Add(new ExpenseEntry { Description = "Repasse Geovane (nascimento filho)", Amount = 748.65m, Date = dec, DueDay = 9, Source = ExpenseSource.NubankUltra, OwnerId = "geovane", SubTag = Entities.SubTag.C, Tag = "Repasse", SubtractFromUltra = true, InformationalOnly = false, CriticalAlert = false, MonthCycleId = cycleId });
@@ -269,11 +274,11 @@ public static class DbSeeder
         db.ExpenseEntries.Add(new ExpenseEntry { Description = "Cartão Elvis", Amount = 1_000.00m, Date = dec, DueDay = 9, Source = ExpenseSource.NubankUltra, OwnerId = "elvis", SubTag = Entities.SubTag.C, Tag = "Repasse", SubtractFromUltra = true, InformationalOnly = false, CriticalAlert = false, MonthCycleId = cycleId });
 
         // Empréstimo Itaú Tia/Gui — Apenas Informativo
-        db.ExpenseEntries.Add(new ExpenseEntry { Description = "Empréstimo Itaú Tia/Gui — Dia 22 (32/54)", Amount = 1_581.72m, Date = new DateOnly(2026, 12, 22), DueDay = 22, Source = ExpenseSource.BoletoOutros, OwnerId = null, SubTag = null, Tag = "Empréstimo", InstallmentCurrent = 32, InstallmentTotal = 54, SubtractFromUltra = false, InformationalOnly = true, CriticalAlert = true, MonthCycleId = cycleId });
+        db.ExpenseEntries.Add(new ExpenseEntry { Description = "Empréstimo Itaú Tia/Gui — Dia 22 (32/54)", Amount = 1_581.72m, Date = new DateOnly(2026, 12, 22), DueDay = 22, Source = ExpenseSource.BoletoOutros, OwnerId = "tia", SubTag = null, Tag = "Empréstimo", InstallmentCurrent = 32, InstallmentTotal = 54, SubtractFromUltra = false, InformationalOnly = true, CriticalAlert = true, MonthCycleId = cycleId });
 
         // Tia/Gui — Nubank parcelado
         db.ExpenseEntries.Add(new ExpenseEntry { Description = "Carro Tia/Gui (07/10)", Amount = 134.55m, Date = dec, DueDay = 9, Source = ExpenseSource.NubankUltra, OwnerId = "tia", SubTag = Entities.SubTag.C, Tag = "Parcela", InstallmentCurrent = 7, InstallmentTotal = 10, SubtractFromUltra = true, InformationalOnly = false, CriticalAlert = false, MonthCycleId = cycleId });
-        db.ExpenseEntries.Add(new ExpenseEntry { Description = "Elisangela de Cassia Tia/Gui (01/03)", Amount = 146.00m, Date = dec, DueDay = 9, Source = ExpenseSource.NubankUltra, OwnerId = "tia", SubTag = Entities.SubTag.C, Tag = "Parcela", InstallmentCurrent = 1, InstallmentTotal = 3, SubtractFromUltra = true, InformationalOnly = false, CriticalAlert = false, MonthCycleId = cycleId });
+        db.ExpenseEntries.Add(new ExpenseEntry { Description = "Elisangela de Cassia Tia/Gui (02/03)", Amount = 146.00m, Date = dec, DueDay = 9, Source = ExpenseSource.NubankUltra, OwnerId = "tia", SubTag = Entities.SubTag.C, Tag = "Parcela", InstallmentCurrent = 2, InstallmentTotal = 3, SubtractFromUltra = true, InformationalOnly = false, CriticalAlert = false, MonthCycleId = cycleId });
 
         // ── Meus gastos pessoais no Nubank — até 21/11/2026 ──────────────────
         // TOTAL: R$3.130,73 (planilha mostra R$3.130,72 por arredondamento)

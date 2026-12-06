@@ -42,5 +42,41 @@ public sealed record PatchEntryRequest(
     int? InstallmentTotal,
     bool? SubtractFromUltra,
     bool? InformationalOnly,
-    bool? CriticalAlert
+    bool? CriticalAlert,
+    bool? IsRecurring = null,
+    bool? Received = null
+);
+
+public sealed record PatchCycleRequest(
+    decimal? UltraInvoiceTotal,
+    decimal? EmergencyReserveTarget,
+    bool? UltraInvoicePaid,
+    bool? AmazonInvoicePaid,
+    bool? ReserveSaved
+);
+
+public sealed record PatchIncomeRequest(
+    string? Title,
+    IncomeCategory? Category,
+    decimal? Amount,
+    decimal? DefaultAmount,
+    Recurrence? Recurrence,
+    int? ReceivedDay
+);
+
+public sealed record PatchObligationRequest(
+    string? Title,
+    decimal? Amount,
+    decimal? FullInvoiceAmount,
+    int? SplitPeople,
+    int? DueDay,
+    ExpenseSource? Source,
+    string? Category,
+    int? InstallmentCurrent,
+    int? InstallmentTotal,
+    bool? SubtractFromUltraInvoice,
+    bool? IncludeInMyAccounts,
+    bool? CriticalAlert,
+    bool? IsContract,
+    bool? Paid
 );

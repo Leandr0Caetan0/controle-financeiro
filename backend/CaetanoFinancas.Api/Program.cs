@@ -47,6 +47,7 @@ builder.Services.AddDbContext<AppDbContext>(opt =>
     opt.UseSqlite(dbPath));
 
 builder.Services.AddScoped<FinancialCalculationService>();
+builder.Services.AddSingleton<CycleRolloverService>();
 
 var app = builder.Build();
 
@@ -55,6 +56,7 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     db.Database.EnsureCreated();
+    SchemaUpgrader.Upgrade(db); // adiciona colunas novas em bancos já existentes
     db.Database.ExecuteSqlRaw("PRAGMA journal_mode=WAL;");
     await DbSeeder.SeedAsync(db);
 }

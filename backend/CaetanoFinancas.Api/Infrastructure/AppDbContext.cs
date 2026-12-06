@@ -33,6 +33,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.Property(x => x.Amount).HasColumnType("TEXT");
             e.Property(x => x.Category).HasConversion<string>();
             e.Property(x => x.Recurrence).HasConversion<string>();
+            e.Property(x => x.DefaultAmount).HasColumnType("TEXT");
             e.HasOne(x => x.MonthCycle)
              .WithMany(x => x.IncomeItems)
              .HasForeignKey(x => x.MonthCycleId)
