@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
 import type { ExpenseEntry } from '../../types/api';
 import { brl, CHART_COLORS } from '../../lib/fmt';
@@ -23,11 +23,15 @@ const PERSON_CFG: Record<string, { label: string; color: string; emoji: string }
 /** Entra na fatura Nubank como gasto de terceiro (aparece destacado em roxo, como na planilha). */
 const isNubankThirdParty = (e: ExpenseEntry) => e.source === 'NubankUltra' && e.subtractFromUltra && !e.informationalOnly;
 
+interface PersonGroup { id: string; items: ExpenseEntry[]; total: number; recebido: number; quitado: boolean }
+
 export function TabValoresReceber({ cycleId, entries, onUpdated }: Props) {
   const [busy, setBusy] = useState<string | null>(null);
+  // Aberto/recolhido por pessoa. Enquanto o usuário não clicar: pendentes abertos, quitados recolhidos.
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
   // Tudo que tem dono é valor a receber (compras no cartão, assinaturas divididas, CFT, empréstimo...)
-  const byPerson = useMemo(() => {
+  const byPerson = useMemo<PersonGroup[]>(() => {
     const map: Record<string, ExpenseEntry[]> = {};
     for (const e of entries) {
       if (!e.ownerId) continue;
@@ -37,10 +41,13 @@ export function TabValoresReceber({ cycleId, entries, onUpdated }: Props) {
       .map(([id, items]) => {
         const total = items.reduce((s, e) => s + e.amount, 0);
         const recebido = items.filter(e => e.received).reduce((s, e) => s + e.amount, 0);
-        return { id, items, total, recebido };
+        return { id, items, total, recebido, quitado: items.every(e => e.received) };
       })
       .sort((a, b) => b.total - a.total);
   }, [entries]);
+
+  const pendentes = byPerson.filter(p => !p.quitado);
+  const quitados = byPerson.filter(p => p.quitado);
 
   const grandTotal = byPerson.reduce((s, p) => s + p.total, 0);
   const grandRecebido = byPerson.reduce((s, p) => s + p.recebido, 0);
@@ -60,6 +67,129 @@ export function TabValoresReceber({ cycleId, entries, onUpdated }: Props) {
     } finally {
       setBusy(null);
     }
+  }
+
+  function renderPerson(p: PersonGroup, idx: number) {
+    const cfg = PERSON_CFG[p.id] ?? { label: p.id, color: CHART_COLORS.slate, emoji: '👤' };
+    const allReceived = p.quitado;
+    const isOpen = expanded[p.id] ?? !allReceived;
+    const toggle = () => setExpanded(prev => ({ ...prev, [p.id]: !isOpen }));
+    const nubank = p.items.filter(isNubankThirdParty).reduce((s, e) => s + e.amount, 0);
+    // "Apenas Xus": sem os repasses de terceiros dela (sub-tag [J] Júlio, [C] Claudia...)
+    const apenas = p.id === 'xus' ? p.items.filter(e => !e.subTag).reduce((s, e) => s + e.amount, 0) : null;
+    const pct = p.total > 0 ? (p.recebido / p.total) * 100 : 0;
+    const restante = p.total - p.recebido;
+
+    return (
+      <motion.div key={p.id} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 + idx * 0.05 }}
+        className={`card overflow-hidden break-inside-avoid mb-5 ${allReceived ? 'ring-1 ring-emerald-200' : ''}`}>
+        {/* Cabeçalho: clique abre/recolhe a lista */}
+        <div
+          role="button"
+          tabIndex={0}
+          aria-expanded={isOpen}
+          onClick={toggle}
+          onKeyDown={ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); toggle(); } }}
+          className="px-5 py-3 border-b border-slate-100 flex items-center justify-between gap-3 cursor-pointer select-none hover:brightness-[0.97] transition"
+          style={{ background: `${cfg.color}10` }}
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="text-lg">{cfg.emoji}</span>
+            <div className="min-w-0">
+              <p className="font-semibold text-slate-800">{cfg.label}</p>
+              <p className="text-xs text-slate-500">
+                {p.items.filter(e => e.received).length}/{p.items.length} recebido(s)
+                {allReceived && <span className="ml-1.5 text-emerald-600 font-semibold">✓ quitado</span>}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3 flex-shrink-0">
+            {!isOpen && (
+              <span className={`mono text-sm font-bold ${allReceived ? 'text-slate-400' : 'text-emerald-700'}`}>
+                {brl(allReceived ? p.total : restante)}
+              </span>
+            )}
+            <button
+              onClick={ev => { ev.stopPropagation(); void setReceived(`p${p.id}`, p.items.filter(e => !!e.received === allReceived), !allReceived); }}
+              disabled={busy === `p${p.id}`}
+              className={`text-xs font-semibold px-2.5 py-1 rounded-lg border transition-colors ${
+                allReceived ? 'border-slate-300 text-slate-500 hover:bg-slate-50' : 'border-emerald-400 text-emerald-700 hover:bg-emerald-50'
+              }`}
+            >
+              {busy === `p${p.id}` ? '…' : allReceived ? 'Desmarcar tudo' : 'Recebi tudo'}
+            </button>
+            <span className="text-slate-400 text-sm">{isOpen ? '▲' : '▼'}</span>
+          </div>
+        </div>
+
+        <div className="h-1 bg-slate-100">
+          <motion.div className="h-full bg-emerald-500" initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ duration: 0.5 }} />
+        </div>
+
+        {/* Lista colapsável — mesma animação das assinaturas (aba Nubank) */}
+        <AnimatePresence initial={false}>
+          {isOpen && (
+            <motion.div
+              key="lista"
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.25, ease: 'easeInOut' }}
+              style={{ overflow: 'hidden' }}
+            >
+              <div className="divide-y divide-slate-100">
+                {p.items.map(e => (
+                  <div key={e.id} className="flex items-center gap-3 px-5 py-2.5 hover:bg-slate-50 transition-colors">
+                    <CheckToggle
+                      checked={!!e.received}
+                      onToggle={() => { void setReceived(`e${e.id}`, [e], !e.received); }}
+                      busy={busy === `e${e.id}`}
+                      title={e.received ? 'Recebido — desmarcar' : 'Marcar como recebido'}
+                    />
+                    <div className="flex-1 min-w-0">
+                      <p className={`text-sm truncate ${e.received ? 'text-slate-400 line-through' : isNubankThirdParty(e) ? 'text-violet-700' : 'text-slate-700'}`}>
+                        {/* Sub-tag só faz sentido na Xus: [J] = repasse do Júlio via Xus */}
+                        {e.subTag && p.id === 'xus' && <span className="text-xs font-bold mr-1">[{e.subTag}]</span>}
+                        {e.description}
+                      </p>
+                      <p className="text-xs text-slate-400">
+                        {e.tag}
+                        {isNubankThirdParty(e) && ' · na fatura Nubank'}
+                        {e.isRecurring && ' · mensal'}
+                        {e.dueDay ? ` · dia ${e.dueDay}` : ''}
+                      </p>
+                    </div>
+                    <span className={`mono text-sm font-medium ${e.received ? 'text-slate-400' : isNubankThirdParty(e) ? 'text-violet-700' : 'text-slate-800'}`}>{brl(e.amount)}</span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="border-t border-slate-200 text-sm">
+                {nubank > 0.005 && Math.abs(nubank - p.total) > 0.005 && (
+                  <div className="flex justify-between px-5 py-1.5 text-violet-700">
+                    <span className="font-medium">Nubank</span><span className="mono font-semibold">{brl(nubank)}</span>
+                  </div>
+                )}
+                {apenas !== null && Math.abs(apenas - p.total) > 0.005 && (
+                  <div className="flex justify-between px-5 py-1.5 text-slate-600">
+                    <span className="font-medium">Apenas {cfg.label}</span><span className="mono font-semibold">{brl(apenas)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between px-5 py-2 bg-slate-50">
+                  <span className="font-bold text-slate-700">TOTAL</span>
+                  <span className="mono font-bold text-emerald-700">{brl(p.total)}</span>
+                </div>
+                {p.recebido > 0.005 && !allReceived && (
+                  <div className="flex justify-between px-5 py-1.5 text-xs text-amber-700">
+                    <span>Falta receber</span><span className="mono font-semibold">{brl(restante)}</span>
+                  </div>
+                )}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </motion.div>
+    );
   }
 
   const kpis = [
@@ -105,97 +235,26 @@ export function TabValoresReceber({ cycleId, entries, onUpdated }: Props) {
         </motion.div>
       </div>
 
-      {/* Cards por pessoa — colunas "masonry": cada card encaixa logo abaixo do anterior */}
-      <div className="columns-1 lg:columns-2 gap-5">
-        {byPerson.map((p, idx) => {
-          const cfg = PERSON_CFG[p.id] ?? { label: p.id, color: CHART_COLORS.slate, emoji: '👤' };
-          const allReceived = p.items.every(e => e.received);
-          const nubank = p.items.filter(isNubankThirdParty).reduce((s, e) => s + e.amount, 0);
-          // "Apenas Xus": sem os repasses de terceiros dela (sub-tag [J] Júlio, [C] Claudia...)
-          const apenas = p.id === 'xus' ? p.items.filter(e => !e.subTag).reduce((s, e) => s + e.amount, 0) : null;
-          const pct = p.total > 0 ? (p.recebido / p.total) * 100 : 0;
+      {/* Pendentes — colunas "masonry": cada card encaixa logo abaixo do anterior */}
+      {pendentes.length > 0 && (
+        <div className="columns-1 lg:columns-2 gap-5">
+          {pendentes.map((p, idx) => renderPerson(p, idx))}
+        </div>
+      )}
 
-          return (
-            <motion.div key={p.id} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 + idx * 0.05 }}
-              className={`card overflow-hidden break-inside-avoid mb-5 ${allReceived ? 'ring-1 ring-emerald-200' : ''}`}>
-              <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between gap-3" style={{ background: `${cfg.color}10` }}>
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-lg">{cfg.emoji}</span>
-                  <div className="min-w-0">
-                    <p className="font-semibold text-slate-800">{cfg.label}</p>
-                    <p className="text-xs text-slate-500">
-                      {p.items.filter(e => e.received).length}/{p.items.length} recebido(s)
-                      {allReceived && <span className="ml-1.5 text-emerald-600 font-semibold">✓ quitado</span>}
-                    </p>
-                  </div>
-                </div>
-                <button
-                  onClick={() => { void setReceived(`p${p.id}`, p.items.filter(e => !!e.received === allReceived), !allReceived); }}
-                  disabled={busy === `p${p.id}`}
-                  className={`text-xs font-semibold px-2.5 py-1 rounded-lg border transition-colors flex-shrink-0 ${
-                    allReceived ? 'border-slate-300 text-slate-500 hover:bg-slate-50' : 'border-emerald-400 text-emerald-700 hover:bg-emerald-50'
-                  }`}
-                >
-                  {busy === `p${p.id}` ? '…' : allReceived ? 'Desmarcar tudo' : 'Recebi tudo'}
-                </button>
-              </div>
-
-              <div className="h-1 bg-slate-100">
-                <motion.div className="h-full bg-emerald-500" initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ duration: 0.5 }} />
-              </div>
-
-              <div className="divide-y divide-slate-100">
-                {p.items.map(e => (
-                  <div key={e.id} className="flex items-center gap-3 px-5 py-2.5 hover:bg-slate-50 transition-colors">
-                    <CheckToggle
-                      checked={!!e.received}
-                      onToggle={() => { void setReceived(`e${e.id}`, [e], !e.received); }}
-                      busy={busy === `e${e.id}`}
-                      title={e.received ? 'Recebido — desmarcar' : 'Marcar como recebido'}
-                    />
-                    <div className="flex-1 min-w-0">
-                      <p className={`text-sm truncate ${e.received ? 'text-slate-400 line-through' : isNubankThirdParty(e) ? 'text-violet-700' : 'text-slate-700'}`}>
-                        {/* Sub-tag só faz sentido na Xus: [J] = repasse do Júlio via Xus */}
-                        {e.subTag && p.id === 'xus' && <span className="text-xs font-bold mr-1">[{e.subTag}]</span>}
-                        {e.description}
-                      </p>
-                      <p className="text-xs text-slate-400">
-                        {e.tag}
-                        {isNubankThirdParty(e) && ' · na fatura Nubank'}
-                        {e.isRecurring && ' · mensal'}
-                        {e.dueDay ? ` · dia ${e.dueDay}` : ''}
-                      </p>
-                    </div>
-                    <span className={`mono text-sm font-medium ${e.received ? 'text-slate-400' : isNubankThirdParty(e) ? 'text-violet-700' : 'text-slate-800'}`}>{brl(e.amount)}</span>
-                  </div>
-                ))}
-              </div>
-
-              <div className="border-t border-slate-200 text-sm">
-                {nubank > 0.005 && Math.abs(nubank - p.total) > 0.005 && (
-                  <div className="flex justify-between px-5 py-1.5 text-violet-700">
-                    <span className="font-medium">Nubank</span><span className="mono font-semibold">{brl(nubank)}</span>
-                  </div>
-                )}
-                {apenas !== null && Math.abs(apenas - p.total) > 0.005 && (
-                  <div className="flex justify-between px-5 py-1.5 text-slate-600">
-                    <span className="font-medium">Apenas {cfg.label}</span><span className="mono font-semibold">{brl(apenas)}</span>
-                  </div>
-                )}
-                <div className="flex justify-between px-5 py-2 bg-slate-50">
-                  <span className="font-bold text-slate-700">TOTAL</span>
-                  <span className="mono font-bold text-emerald-700">{brl(p.total)}</span>
-                </div>
-                {p.recebido > 0.005 && !allReceived && (
-                  <div className="flex justify-between px-5 py-1.5 text-xs text-amber-700">
-                    <span>Falta receber</span><span className="mono font-semibold">{brl(p.total - p.recebido)}</span>
-                  </div>
-                )}
-              </div>
-            </motion.div>
-          );
-        })}
-      </div>
+      {/* Já recebido: quem está quitado vai para o fim da página */}
+      {quitados.length > 0 && (
+        <>
+          <div className="flex items-center gap-3">
+            <span className="text-xs text-emerald-700 uppercase tracking-wider font-semibold">✓ Já recebido</span>
+            <span className="flex-1 h-px bg-emerald-200" />
+            <span className="mono text-xs text-emerald-700 font-semibold">{brl(quitados.reduce((s, p) => s + p.total, 0))}</span>
+          </div>
+          <div className="columns-1 lg:columns-2 gap-5">
+            {quitados.map((p, idx) => renderPerson(p, pendentes.length + idx))}
+          </div>
+        </>
+      )}
     </div>
   );
 }

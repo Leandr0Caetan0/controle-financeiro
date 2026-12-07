@@ -54,7 +54,8 @@ export function TabNubank({ detail, onUpdated }: Props) {
       o.source === 'NubankUltra' &&
       o.subtractFromUltraInvoice &&
       o.includeInMyAccounts
-    ), [cycle.fixedObligations]);
+    ).sort((a, b) => a.dueDay - b.dueDay || a.title.localeCompare(b.title)), // por dia de cobrança
+  [cycle.fixedObligations]);
 
   async function handleRegisterObligation(oblId: number, paid: boolean, title: string) {
     if (paid && !confirm(`Desfazer a cobrança de "${title}"? O valor cheio sai da fatura.`)) return;
