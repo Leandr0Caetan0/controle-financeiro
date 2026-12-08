@@ -61,7 +61,7 @@ nunit-*.xml
 .graphifyignore
 
 scripts/*.py
-frontend/node_modules/
+front/node_modules/
 
 # Bancos SQLite locais (o schema nasce das migrations/seed)
 *.db
