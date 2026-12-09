@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ExpenseEntry, ExpenseSource, SubTag } from '../types/api';
-import { SOURCE_COLORS, CATEGORY_COLORS } from '../lib/fmt';
+import { SOURCE_COLORS, CATEGORY_COLORS, localISODate, daysAgoISO, fmtDateBR } from '../lib/fmt';
 
 const SOURCES: { key: ExpenseSource; short: string }[] = [
   { key: 'NubankUltra',  short: 'Ultra'  },
@@ -26,7 +26,7 @@ const XUS_SUB_PEOPLE: { id: string; label: string }[] = [
 
 // Tags predefinidas agrupadas por categoria
 const TAG_GROUPS: { group: string; tags: string[] }[] = [
-  { group: 'Alimentação',    tags: ['Alimentação', 'Farmácia', 'Higiene', 'Bebê'] },
+  { group: 'Alimentação',    tags: ['Mercado', 'Alimentação', 'Farmácia', 'Higiene', 'Bebê'] },
   { group: 'Transporte',     tags: ['Transporte', 'Carro', 'Moto'] },
   { group: 'Casa & Lazer',   tags: ['Casa', 'Entretenimento', 'Beleza', 'Vestuário'] },
   { group: 'Finanças',       tags: ['Investimento', 'Parcela', 'Repasse', 'Estorno', 'Empréstimo'] },
@@ -55,6 +55,7 @@ export function ModoGuiado({ cycleId, saving, onSave }: Props) {
   const [subtractFromUltra, setSubtractFromUltra] = useState(false);
   const [informationalOnly, setInformationalOnly] = useState(false);
   const [installStr, setInstallStr] = useState('');
+  const [date, setDate] = useState(localISODate()); // data da compra (padrão: hoje)
 
   function selectPerson(id: string, defaultTag: SubTag | null) {
     setOwnerId(id);
@@ -78,12 +79,12 @@ export function ModoGuiado({ cycleId, saving, onSave }: Props) {
 
   function handleSave() {
     const amount = parseFloat(amountStr.replace(',', '.'));
-    if (isNaN(amount) || !description.trim()) return;
+    if (isNaN(amount) || !description.trim() || !date) return;
     const im = installStr.match(/^(\d+)\/(\d+)$/);
     onSave([{
       description: description.trim(),
       amount,
-      date: new Date().toISOString().slice(0, 10),
+      date,
       source,
       ownerId: ownerId === 'eu' ? undefined : ownerId,
       subTag: subTag ?? undefined,
@@ -228,12 +229,32 @@ export function ModoGuiado({ cycleId, saving, onSave }: Props) {
           )}
         </div>
 
-        <div>
+        <div className="flex flex-col gap-3">
+          <div>
+            <label className="block text-xs text-slate-500 mb-1 uppercase tracking-wider font-medium">Data da compra</label>
+            <input type="date" value={date} max={localISODate()} onChange={e => setDate(e.target.value)}
+              className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-400 focus:border-violet-400 mono text-sm"
+            />
+            <div className="flex gap-1.5 mt-1.5">
+              {[{ l: 'Hoje', n: 0 }, { l: 'Ontem', n: 1 }, { l: 'Anteontem', n: 2 }].map(({ l, n }) => {
+                const active = date === daysAgoISO(n);
+                return (
+                  <button key={l} onClick={() => setDate(daysAgoISO(n))}
+                    className={`px-2 py-0.5 rounded-md text-xs font-medium border transition-colors ${
+                      active ? 'bg-violet-50 border-violet-400 text-violet-700' : 'bg-slate-50 border-slate-200 text-slate-500 hover:border-slate-400'
+                    }`}
+                  >{l}</button>
+                );
+              })}
+            </div>
+          </div>
+          <div>
           <label className="block text-xs text-slate-500 mb-1 uppercase tracking-wider font-medium">Parcela (ex: 2/6)</label>
           <input value={installStr} onChange={e => setInstallStr(e.target.value)}
             placeholder="2/6"
             className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-800 placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-violet-400 focus:border-violet-400 mono text-sm"
           />
+          </div>
         </div>
       </div>
 
@@ -268,6 +289,7 @@ export function ModoGuiado({ cycleId, saving, onSave }: Props) {
             </span>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0 ml-2">
+            <span className="text-slate-400 mono">{fmtDateBR(date)}</span>
             {selectedPerson && selectedPerson.id !== 'eu' && (
               <span className="bg-violet-100 text-violet-700 px-1.5 py-0.5 rounded">@{selectedPerson.label}</span>
             )}
@@ -278,7 +300,7 @@ export function ModoGuiado({ cycleId, saving, onSave }: Props) {
         </div>
       )}
 
-      <button onClick={handleSave} disabled={saving || !description.trim() || !amountStr}
+      <button onClick={handleSave} disabled={saving || !description.trim() || !amountStr || !date}
         className="w-full bg-violet-600 hover:bg-violet-500 disabled:opacity-40 text-white font-medium rounded-lg py-2.5 transition-colors text-sm"
       >{saving ? 'Salvando…' : '📋 Salvar Lançamento'}</button>
     </div>

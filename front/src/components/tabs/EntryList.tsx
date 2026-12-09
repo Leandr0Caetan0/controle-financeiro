@@ -31,7 +31,7 @@ function getTagColor(tag: string): string {
 
 // Tags predefinidas para dropdown de edição
 const ALL_TAGS = [
-  'Alimentação','Farmácia','Higiene','Bebê',
+  'Mercado','Alimentação','Farmácia','Higiene','Bebê',
   'Transporte','Carro','Moto',
   'Casa','Entretenimento','Beleza','Vestuário',
   'Investimento','Parcela','Repasse','Estorno','Empréstimo',

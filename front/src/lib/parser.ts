@@ -1,4 +1,5 @@
 import type { ExpenseEntry, ExpenseSource, SubTag } from '../types/api';
+import { localISODate, daysAgoISO } from './fmt';
 
 // ── Mapeamento de tokens de fonte ─────────────────────────────────────────────
 
@@ -31,10 +32,47 @@ export interface ParsedCommand {
   installmentTotal: number | null;
   subtractFromUltra: boolean;
   informationalOnly: boolean;
+  /** Data da compra ("YYYY-MM-DD"). Null = hoje. */
+  date: string | null;
+}
+
+/**
+ * Data da compra no comando rápido. Precisa vir antes da parcela, porque "2/6" também é X/Y.
+ *   hoje | ontem | anteontem
+ *   05/12/2026 ou 05/12/26     (com ano: sem ambiguidade)
+ *   em 05/12  ou  dia 05/12    (sem ano: "em"/"dia" diferencia de parcela)
+ * Sem ano, uma data no futuro vira o ano anterior (ex: "em 28/12" digitado em janeiro).
+ */
+function extractDate(text: string): { date: string | null; rest: string } {
+  let date: string | null = null;
+  let rest = text.replace(/\b(hoje|ontem|anteontem)\b/i, (_, w: string) => {
+    const n = { hoje: 0, ontem: 1, anteontem: 2 }[w.toLowerCase() as 'hoje' | 'ontem' | 'anteontem'];
+    date = daysAgoISO(n);
+    return '';
+  });
+  if (date) return { date, rest };
+
+  rest = rest.replace(/\b(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})\b/, (_, d: string, m: string, y: string) => {
+    date = `${y.length === 2 ? `20${y}` : y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
+    return '';
+  });
+  if (date) return { date, rest };
+
+  rest = rest.replace(/\b(?:em|dia)\s+(\d{1,2})\/(\d{1,2})\b/i, (_, d: string, m: string) => {
+    const now = new Date();
+    let y = now.getFullYear();
+    const candidate = new Date(y, parseInt(m) - 1, parseInt(d));
+    if (candidate.getTime() > now.getTime() + 86_400_000) y -= 1;
+    date = `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
+    return '';
+  });
+  return { date, rest };
 }
 
 export function parseCommand(input: string): ParsedCommand {
-  let remaining = input.trim();
+  const extracted = extractDate(input.trim());
+  const date = extracted.date;
+  let remaining = extracted.rest;
 
   // SubTag [J], [U], [C]
   let subTag: SubTag | null = null;
@@ -104,6 +142,7 @@ export function parseCommand(input: string): ParsedCommand {
     installmentTotal,
     subtractFromUltra,
     informationalOnly: false,
+    date,
   };
 }
 
@@ -188,7 +227,7 @@ export function parsedToEntry(
   return {
     description: parsed.description || 'Lançamento',
     amount: parsed.amount ?? 0,
-    date: new Date().toISOString().slice(0, 10),
+    date: parsed.date ?? localISODate(),
     source: parsed.source,
     ownerId: parsed.ownerId ?? undefined,
     subTag: parsed.subTag ?? undefined,

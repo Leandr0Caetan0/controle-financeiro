@@ -7,6 +7,27 @@ export function brl(value: number): string {
   }).format(value);
 }
 
+/**
+ * Data local no formato "YYYY-MM-DD". Não use toISOString() para isso:
+ * ele converte para UTC e, depois das 21h no Brasil, já devolve o dia seguinte.
+ */
+export function localISODate(d: Date = new Date()): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** Data local de N dias atrás ("YYYY-MM-DD"). */
+export function daysAgoISO(n: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() - n);
+  return localISODate(d);
+}
+
+/** "2026-12-05" → "05/12/2026" */
+export function fmtDateBR(iso: string): string {
+  const [y, m, d] = iso.split('-');
+  return d && m && y ? `${d}/${m}/${y}` : iso;
+}
+
 /** Lê valor digitado em R$. Aceita "1.340,78", "1340,78" e "1340.78". */
 export function parseMoney(v: string): number | null {
   const s = v.trim().replace(/^R\$\s*/, '');
@@ -40,6 +61,7 @@ export const CHART_COLORS = {
 
 /** Paleta de categorias para gráficos de pizza/donut */
 export const CATEGORY_COLORS: Record<string, string> = {
+  'Mercado':        '#059669',
   'Alimentação':    '#D97706',
   'Transporte':     '#2563EB',
   'Farmácia':       '#059669',

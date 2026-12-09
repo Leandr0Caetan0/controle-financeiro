@@ -103,13 +103,13 @@ export function TabAmazon({ detail, onUpdated }: Props) {
 
         <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.2 }} className="card p-5">
           <span className="text-xs text-slate-500 uppercase tracking-wider font-medium mb-4 block">Top Categorias</span>
-          <ResponsiveContainer width="100%" height={160}>
+          <ResponsiveContainer width="100%" height={Math.max(160, byTag.slice(0, 6).length * 28)}>
             <BarChart data={byTag.slice(0, 6)} layout="vertical" margin={{ left: 0, right: 60, top: 0, bottom: 0 }}>
               <CartesianGrid horizontal={false} stroke="rgba(0,0,0,0.04)" />
               <XAxis type="number" tickFormatter={(v: number) => `R$${v}`} tick={{ fill: '#94A3B8', fontSize: 10 }} axisLine={false} tickLine={false} />
-              <YAxis type="category" dataKey="name" width={80} tick={{ fill: '#64748B', fontSize: 11 }} axisLine={false} tickLine={false} />
+              <YAxis type="category" dataKey="name" width={96} interval={0} tick={{ fill: '#64748B', fontSize: 11 }} axisLine={false} tickLine={false} />
               <Tooltip formatter={fmtBrl} contentStyle={tooltipStyle} labelStyle={tooltipLabelStyle} itemStyle={tooltipItemStyle} />
-              <Bar dataKey="value" fill={CHART_COLORS.amazon} radius={[0, 4, 4, 0]} maxBarSize={18} />
+              <Bar dataKey="value" name="Valor" fill={CHART_COLORS.amazon} radius={[0, 4, 4, 0]} maxBarSize={18} />
             </BarChart>
           </ResponsiveContainer>
         </motion.div>

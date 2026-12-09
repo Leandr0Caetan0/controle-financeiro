@@ -157,12 +157,12 @@ export function TabXus({ entries }: Props) {
         {/* Barras por categoria */}
         <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.2 }} className="card p-5">
           <span className="text-xs text-slate-500 uppercase tracking-wider font-medium mb-4 block">Por Categoria</span>
-          <ResponsiveContainer width="100%" height={160}>
+          <ResponsiveContainer width="100%" height={Math.max(160, byTag.slice(0, 6).length * 28)}>
             <BarChart data={byTag.slice(0, 6)} margin={{ left: 0, right: 60, top: 4, bottom: 0 }} layout="vertical">
               <XAxis type="number" tickFormatter={(v: number) => `R$${v}`} tick={{ fill: '#94A3B8', fontSize: 10 }} axisLine={false} tickLine={false} />
-              <YAxis type="category" dataKey="name" width={80} tick={{ fill: '#64748B', fontSize: 11 }} axisLine={false} tickLine={false} />
+              <YAxis type="category" dataKey="name" width={96} interval={0} tick={{ fill: '#64748B', fontSize: 11 }} axisLine={false} tickLine={false} />
               <Tooltip formatter={fmtBrl} contentStyle={tooltipStyle} labelStyle={tooltipLabelStyle} itemStyle={tooltipItemStyle} />
-              <Bar dataKey="value" radius={[0, 4, 4, 0]} maxBarSize={18}>
+              <Bar dataKey="value" name="Valor" radius={[0, 4, 4, 0]} maxBarSize={18}>
                 {byTag.slice(0, 6).map((d, i) => <Cell key={i} fill={d.color} />)}
               </Bar>
             </BarChart>

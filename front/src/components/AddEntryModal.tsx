@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import type { ExpenseEntry } from '../types/api';
 import { parseCommand, parsedToEntry, type ParsedCommand } from '../lib/parser';
-import { brl, SOURCE_COLORS, SOURCE_LABELS, SUBTAG_COLORS } from '../lib/fmt';
+import { brl, SOURCE_COLORS, SOURCE_LABELS, SUBTAG_COLORS, fmtDateBR, localISODate } from '../lib/fmt';
 import { api } from '../api/client';
 import { ModoGuiado } from './ModoGuiado';
 import { ModoLote } from './ModoLote';
@@ -90,6 +90,8 @@ function ModoRapido({ cycleId, saving, onSave }: { cycleId: string; saving: bool
     'Ifood 45,90 ultra #Alimentação',
     'Uber 2/6 34,90 ultra #Transporte',
     'Cerveja 50 piques @jaum',
+    'Padaria 23,50 ontem #Alimentação',
+    'Muffato 312,40 em 05/12 #Mercado',
   ];
 
   return (
@@ -101,7 +103,7 @@ function ModoRapido({ cycleId, saving, onSave }: { cycleId: string; saving: bool
           placeholder="Ifood 45,90 ultra #Alimentação"
           className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5 text-slate-800 placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-violet-400 font-mono text-sm"
         />
-        <p className="mt-1 text-slate-400 text-xs">descrição valor fonte @pessoa 2/6 #tag — Enter para salvar</p>
+        <p className="mt-1 text-slate-400 text-xs">descrição valor fonte @pessoa 2/6 #tag · data: hoje, ontem, anteontem, em 05/12 ou 05/12/2026 — Enter para salvar</p>
       </div>
       <div className="flex flex-wrap gap-1.5">
         {examples.map(ex => (
@@ -139,6 +141,9 @@ function PreviewCard({ parsed: p }: { parsed: ParsedCommand }) {
         <span className={`px-2 py-0.5 rounded-full border ${sc.text} ${sc.bg} ${sc.border}`}>{SOURCE_LABELS[p.source]}</span>
         {p.ownerId && <span className="px-2 py-0.5 rounded-full border border-violet-200 bg-violet-50 text-violet-700">@{p.ownerId}</span>}
         {p.tag && <span className="px-2 py-0.5 rounded-full border border-slate-200 bg-slate-100 text-slate-500">#{p.tag}</span>}
+        <span className={`px-2 py-0.5 rounded-full border ${p.date ? 'border-violet-200 bg-violet-50 text-violet-700' : 'border-slate-200 bg-white text-slate-400'}`}>
+          📅 {fmtDateBR(p.date ?? localISODate())}{!p.date && ' (hoje)'}
+        </span>
         {p.subtractFromUltra && <span className="px-2 py-0.5 rounded-full border border-violet-200 bg-violet-50 text-violet-700">▼ abate ultra</span>}
       </div>
     </div>
