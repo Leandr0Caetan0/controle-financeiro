@@ -39,9 +39,8 @@ $ErrorActionPreference = "Stop"
 if (-not $DbPath) {
     $root = Split-Path $PSScriptRoot -Parent
     $candidates = @(
-        "$root\src\CaetanoFinancas.Api\caetanofinancas.db",
-        "$root\caetanofinancas.db",
-        "$root\src\caetanofinancas.db"
+        "$root\back\CaetanoFinancas.Api\caetanofinancas.db",
+        "$root\caetanofinancas.db"
     )
     foreach ($c in $candidates) {
         if (Test-Path $c) { $DbPath = $c; break }

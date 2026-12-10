@@ -2,11 +2,11 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
-COPY src/CaetanoFinancas.Api/CaetanoFinancas.Api.csproj src/CaetanoFinancas.Api/
-RUN dotnet restore src/CaetanoFinancas.Api/CaetanoFinancas.Api.csproj
+COPY back/CaetanoFinancas.Api/CaetanoFinancas.Api.csproj back/CaetanoFinancas.Api/
+RUN dotnet restore back/CaetanoFinancas.Api/CaetanoFinancas.Api.csproj
 
 COPY . .
-RUN dotnet publish src/CaetanoFinancas.Api/CaetanoFinancas.Api.csproj \
+RUN dotnet publish back/CaetanoFinancas.Api/CaetanoFinancas.Api.csproj \
     -c Release -o /app/publish --no-restore
 
 # ── Runtime ───────────────────────────────────────────────────────────────────

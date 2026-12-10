@@ -8,7 +8,7 @@
 **/*.db-wal
 
 # Frontend (vai para o Vercel, não faz parte da imagem da API)
-app/
+front/
 node_modules/
 
 # Git, IDE e documentação
