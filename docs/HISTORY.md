@@ -261,6 +261,9 @@ IsContract para o aluguel (09/12 avanca e nao some), fatura nasce com os parcela
 - Assinaturas da aba Nubank ordenadas por dia de cobranca.
 - Aba Contas ordenada por dia de pagamento, com as faturas Nubank (09) e Amazon (10) na ordem.
 - Faturas Nubank e Amazon colapsaveis na aba Contas; "Fatura Cartao Amazon" -> "Fatura Amazon".
+- Lapis de edicao de valor nos boletos (Copel, Internet, Sanepar, Seg. Obra).
+- Aluguel: titulo sem o contador ("Aluguel — Venc. dia 10", renomeado via API em Dez e Jan e no seed);
+  selo cinza agora "Contrato: 08/12".
 
 ### Renomeacao front/ e back/: referencias corrigidas
 - Dockerfile: src/CaetanoFinancas.Api -> back/CaetanoFinancas.Api (deploy quebraria)

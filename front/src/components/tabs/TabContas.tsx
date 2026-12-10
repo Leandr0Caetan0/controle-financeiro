@@ -11,6 +11,12 @@ interface Props { detail: CycleDetailDto; onUpdated: () => void }
 const NUBANK_DUE_DAY = 9;
 const AMAZON_DUE_DAY = 10;
 
+const PencilIcon = () => (
+  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+  </svg>
+);
+
 const TrashIcon = () => (
   <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
     <polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /><path d="M10 11v6M14 11v6" />
@@ -25,7 +31,7 @@ function isCurrentMonth(referencePeriod: string): boolean {
 }
 
 // ── Valor editável inline ────────────────────────────────────────────────────
-function EditableAmount({ value, onSave, className }: { value: number; onSave: (v: number) => Promise<void>; className?: string }) {
+function EditableAmount({ value, onSave, className, pencil }: { value: number; onSave: (v: number) => Promise<void>; className?: string; pencil?: boolean }) {
   const [editing, setEditing] = useState(false);
   const [input, setInput] = useState('');
   const [saving, setSaving] = useState(false);
@@ -48,14 +54,22 @@ function EditableAmount({ value, onSave, className }: { value: number; onSave: (
       />
     );
   }
+  const startEdit = () => { setInput(value.toFixed(2).replace('.', ',')); setEditing(true); };
   return (
-    <button
-      onClick={() => { setInput(value.toFixed(2).replace('.', ',')); setEditing(true); }}
-      title="Clique para editar o valor"
-      className={`mono text-sm font-semibold hover:underline decoration-dotted ${className ?? ''}`}
-    >
-      {brl(value)}
-    </button>
+    <span className="inline-flex items-center gap-1.5">
+      {pencil && (
+        <button onClick={startEdit} title="Editar valor" className="text-slate-400 hover:text-slate-700 transition-colors">
+          <PencilIcon />
+        </button>
+      )}
+      <button
+        onClick={startEdit}
+        title="Clique para editar o valor"
+        className={`mono text-sm font-semibold hover:underline decoration-dotted ${className ?? ''}`}
+      >
+        {brl(value)}
+      </button>
+    </span>
   );
 }
 
@@ -229,7 +243,11 @@ export function TabContas({ detail, onUpdated }: Props) {
     const vencido = o.isContract && o.installmentCurrent > o.installmentTotal;
     return (
       <span className={`text-xs px-1.5 py-0.5 rounded font-medium ${vencido ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-500'}`}>
-        {vencido ? 'contrato vencido — renovar' : `${o.installmentCurrent}/${o.installmentTotal}${o.isContract ? ' contrato' : ''}`}
+        {vencido
+          ? 'contrato vencido — renovar'
+          : o.isContract
+            ? `Contrato: ${String(o.installmentCurrent).padStart(2, '0')}/${String(o.installmentTotal).padStart(2, '0')}`
+            : `${o.installmentCurrent}/${o.installmentTotal}`}
       </span>
     );
   };
@@ -288,7 +306,7 @@ export function TabContas({ detail, onUpdated }: Props) {
           <p className="text-xs text-slate-400">Venc. dia {o.dueDay} · {o.category} · {o.source === 'Piques' ? 'Pix/dinheiro' : 'Boleto'}</p>
         </div>
         <button onClick={() => remove(o)} className="opacity-0 group-hover:opacity-100 text-slate-300 hover:text-red-500 transition-all" title="Remover"><TrashIcon /></button>
-        <EditableAmount value={o.amount} onSave={saveAmount(o)} className={o.paid ? 'text-slate-400' : 'text-slate-800'} />
+        <EditableAmount value={o.amount} onSave={saveAmount(o)} pencil={o.source === 'BoletoOutros'} className={o.paid ? 'text-slate-400' : 'text-slate-800'} />
       </div>
     );
   }

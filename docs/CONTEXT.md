@@ -101,7 +101,8 @@ FixedObligation
   CriticalAlert           : exibe alerta vermelho no topo
   Paid                    : assinatura no cartao -> ja cobrada na fatura
                             demais contas      -> ja paga (aba Contas)
-  IsContract              : contador de contrato (Aluguel 09/12): avanca, mas nao some apos 12/12
+  IsContract              : contador de contrato do Aluguel (selo "Contrato: 09/12"; o titulo e so
+                            "Aluguel — Venc. dia 10"): avanca, mas nao some apos 12/12
   FullInvoiceAmount       : valor cheio na fatura (antes de dividir)
   SplitPeople             : quantas pessoas dividem (Spotify=6, Netflix=2, Disney+=4)
 
@@ -218,6 +219,8 @@ Reserva de Emergencia no topo; depois tudo por dia de pagamento:
 No mesmo dia, a fatura do cartao vem antes das contas avulsas; depois ordem alfabetica.
 "Fatura Nubank Ultra" e "Fatura Amazon" abrem/recolhem pelo cabecalho (comecam recolhidas);
 o check de fatura paga no cabecalho nao abre/recolhe.
+Boletos (Copel, Internet, Sanepar, Seg. Obra) tem lapis ao lado do valor para editar
+(o valor de qualquer conta tambem edita clicando nele).
 
 ---
 

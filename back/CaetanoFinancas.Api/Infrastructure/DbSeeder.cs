@@ -102,7 +102,7 @@ public static class DbSeeder
 
         db.FixedObligations.Add(new FixedObligation
         {
-            Title = $"Aluguel {aluguelInst:D2}/12 — Venc. dia 10", Amount = 800.00m, DueDay = 10,
+            Title = "Aluguel — Venc. dia 10", Amount = 800.00m, DueDay = 10,
             Source = ExpenseSource.Piques, Category = "Moradia",
             InstallmentCurrent = aluguelInst, InstallmentTotal = 12, IsContract = true,
             SubtractFromUltraInvoice = false, CriticalAlert = false, IncludeInMyAccounts = true, Paid = false, MonthCycleId = cycleId
