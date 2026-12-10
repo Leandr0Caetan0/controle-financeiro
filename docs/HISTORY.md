@@ -5,11 +5,13 @@ Leia junto com CONTEXT.md para ter o contexto total do projeto.
 
 ---
 
-## Estrutura de Pastas Atual (pos-renomeacao 04/12/2026)
+## Estrutura de Pastas Atual
 
-A pasta app/ foi renomeada para frontend/ e src/ para backend/ em 04/12/2026.
+04/12/2026: app/ -> frontend/ e src/ -> backend/
+~08/12/2026: frontend/ -> front/ e backend/ -> back/ (feito pelo usuario)
+Estrutura completa e atualizada: ver CONTEXT.md.
 
-frontend/src/components/tabs/ contem:
+front/src/components/tabs/ contem (lista historica de 04/12; ver CONTEXT.md):
 - TabResumo.tsx        : KPIs, barras ciclo Nubank + saldo, donut por fonte, Prova Real
 - TabReceitas.tsx      : Donut + barras receitas
 - TabValoresReceber.tsx: Listas por pessoa (Xus, Jaum, Tia, Geovane, Elvis)
@@ -232,6 +234,48 @@ IsContract para o aluguel (09/12 avanca e nao some), fatura nasce com os parcela
 - Sub-tag [J]/[C]/[U] so na Xus (ela recebe de terceiros). Removida de Jaum, Tia/Gui, Elvis,
   Geovane e Sogra; PATCH de lancamento ganhou clearSubTag
 - Icones por pessoa mantidos (usuario gosta da identidade de cada um, inclusive a guitarra do Elvis)
+
+---
+
+## SESSAO 6 - 06-10/12/2026: Usabilidade
+
+### Git
+- caetanofinancas.db/-shm/-wal removidos do indice (git rm --cached): o .gitignore ja tinha
+  *.db, mas arquivos ja versionados nao sao ignorados. Arquivos continuam no disco.
+- Regra do usuario: NUNCA commitar nem oferecer commit; ele mesmo commita.
+
+### Valores a Receber
+- Cabecalho da pessoa abre/recolhe a lista (mesma animacao das assinaturas). Pendentes comecam
+  abertos, quitados recolhidos. Recolhido mostra quanto falta receber.
+- Quitados vao para a secao "Ja recebido" no fim da pagina (com total recebido).
+
+### Lancamentos
+- Campo "Data da compra" no modo Guiado (Hoje/Ontem/Anteontem); modo Rapido entende
+  ontem/anteontem/hoje, "em 05/12", "dia 05/12" e "05/12/2026".
+- Bug corrigido: data era gravada com toISOString() (UTC) -> apos 21h saia o dia seguinte.
+- Tag Mercado no Guiado e na edicao (cor do prefixo [MCD]).
+
+### Graficos e ordenacao
+- Top Categorias (Nubank, Amazon, Piques, Xus): todos os rotulos (interval=0) e altura
+  proporcional ao numero de barras; tooltip "Valor" em vez de "value".
+- Assinaturas da aba Nubank ordenadas por dia de cobranca.
+- Aba Contas ordenada por dia de pagamento, com as faturas Nubank (09) e Amazon (10) na ordem.
+- Faturas Nubank e Amazon colapsaveis na aba Contas; "Fatura Cartao Amazon" -> "Fatura Amazon".
+
+### Renomeacao front/ e back/: referencias corrigidas
+- Dockerfile: src/CaetanoFinancas.Api -> back/CaetanoFinancas.Api (deploy quebraria)
+- .dockerignore: app/ -> front/ (senao o frontend + node_modules iria para a imagem)
+- scripts/backup-sqlite.ps1 e scripts/*.py: caminho do banco src/ -> back/
+- Nao alterados: scripts/create-docs.py (gerador antigo dos docs, historico) e .graphify/ (indice gerado)
+
+### Investigacao: diferenca de R$89 na Prova Real de Jan/2027
+- Usuario corrigiu a fatura para R$1.641,36 e sobrou +R$89. Era a mensalidade do Nubank Ultra,
+  que nao estava lancada. Ela so e cobrada em alguns meses (depende do gasto): lancamento comum,
+  nao assinatura.
+- Achados no caminho (ainda nao corrigidos, aguardando decisao do usuario):
+  1. PATCH de lancamento (mudar valor) nao ajusta UltraInvoiceTotal
+  2. Compra de terceiro no Nubank (SubtractFromUltra=true) nao soma na fatura no AddEntries
+  Ambos fazem a fatura automatica ficar diferente da real.
 
 ---
 

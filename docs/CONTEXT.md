@@ -24,13 +24,13 @@ Deploy BE : Fly.io -- PENDENTE (regiao gru, gratis)
 
 ---
 
-## Estrutura de Pastas (apos 04/12/2026)
+## Estrutura de Pastas (apos 09/12/2026)
 
 controle-financeiro/
   docs/
     CONTEXT.md              <- Este arquivo
     HISTORY.md              <- Historico completo de sessoes e commits
-  frontend/                 <- (renomeado de app/)
+  front/                    <- (app/ -> frontend/ -> front/)
     src/
       App.tsx               <- 8 abas, header, Ctrl+K
       api/client.ts         <- HTTP client, BASE = VITE_API_URL/api
@@ -40,10 +40,12 @@ controle-financeiro/
       components/tabs/
         TabResumo.tsx       <- KPIs, barra ciclo Nubank/saldo, donut, Prova Real
         TabReceitas.tsx     <- Donut + barras receitas, + Receita, editar/remover
-        TabContas.tsx       <- Contas do mes com check de pago (espelha a planilha)
+        TabContas.tsx       <- Contas do mes com check de pago, ordenadas por dia de pagamento
+                               (faturas Nubank dia 09 / Amazon dia 10 entram na ordem)
         CheckToggle.tsx     <- Checkbox redondo (pago/recebido)
-        TabValoresReceber.tsx <- Por pessoa, check de recebido por item / pessoa
-        TabNubank.tsx       <- KPIs fatura, assinaturas colapaveis, EntryList
+        TabValoresReceber.tsx <- Por pessoa (cards colapsaveis), check de recebido,
+                                 quitados na secao "Ja recebido" no fim da pagina
+        TabNubank.tsx       <- KPIs fatura, assinaturas colapaveis (por dia de cobranca), EntryList
         TabPiques.tsx       <- Dinheiro/Pix com donut + EntryList
         TabAmazon.tsx       <- KPIs, parcelas c/ barra progresso, EntryList
         TabXus.tsx          <- Resumo Leticia: proprio/Julio/Claudia/Biel
@@ -51,16 +53,16 @@ controle-financeiro/
         chartUtils.ts       <- tooltipStyle, fmtBrl
       components/
         AddEntryModal.tsx   <- 3 modos: Guiado (padrao), Rapido, Lote
-        ModoGuiado.tsx      <- Chips de tag coloridos + sub-pessoa Xus
+        ModoGuiado.tsx      <- Chips de tag coloridos + sub-pessoa Xus + Data da compra
         ModoLote.tsx        <- Importacao em lote
         CsvImportModal.tsx  <- Import CSV com spinner
       lib/
-        fmt.ts              <- brl(), CHART_COLORS, CATEGORY_COLORS, TAG_PREFIXES
-        parser.ts           <- Parser de comandos rapidos e faturas
+        fmt.ts              <- brl(), parseMoney(), localISODate(), CHART_COLORS, CATEGORY_COLORS, TAG_PREFIXES
+        parser.ts           <- Parser de comandos rapidos (com data) e faturas
     .env.example            <- VITE_API_URL=https://api.fly.dev (SEM /api!)
     vite.config.ts          <- Proxy /api -> localhost:5148 (dev apenas)
 
-  backend/                  <- (renomeado de src/)
+  back/                     <- (src/ -> backend/ -> back/)
     CaetanoFinancas.slnx
     CaetanoFinancas.Api/
       Controllers/
@@ -74,7 +76,13 @@ controle-financeiro/
                       SchemaUpgrader.cs (ALTER TABLE das colunas novas no startup)
       Services/ FinancialCalculationService.cs, CycleRolloverService.cs (botao Proximo mes)
       Program.cs
-  Dockerfile, fly.toml, scripts/backup-sqlite.ps1
+    CaetanoFinancas.Tests/   <- xUnit: calculos + virada de mes (18 testes)
+  Dockerfile, fly.toml      <- na raiz; Dockerfile publica back/CaetanoFinancas.Api
+  .dockerignore             <- exclui front/, bin/obj, *.db, docs e scripts da imagem
+  scripts/                  <- backup-sqlite.ps1 + scripts .py de manutencao (nao commitados)
+
+Banco local: back/CaetanoFinancas.Api/caetanofinancas.db (+ -wal/-shm)
+  NAO versionado (.gitignore *.db, *.db-shm, *.db-wal; removido do indice em 06/12/2026)
 
 ---
 
@@ -184,9 +192,38 @@ Documentacao (somente em Development):
 
 ---
 
+## Lancamentos
+
+Data da compra (nem sempre e o dia do lancamento):
+  Guiado : campo "Data da compra" + atalhos Hoje / Ontem / Anteontem (sem datas futuras)
+  Rapido : "ontem", "anteontem", "hoje", "em 05/12" ou "dia 05/12", "05/12/2026"
+           ("em"/"dia" evita confusao com parcela 2/6; data futura sem ano -> ano anterior)
+  Lote   : data vem de cada linha colada
+  Datas sempre locais (localISODate), nunca toISOString() -- UTC vira o dia seguinte apos 21h
+
+Tags: Mercado (verde, igual ao prefixo [MCD]), Alimentacao, Farmacia, Higiene, Bebe, Transporte,
+  Carro, Moto, Casa, Entretenimento, Beleza, Vestuario, Investimento, Parcela, Repasse, Estorno,
+  Emprestimo, Saude, Compras, Streaming, Telefonia, Outros (+ tag livre)
+
+Mensalidade do Nubank Ultra: lancamento comum (nao e assinatura -- so cobra em alguns meses,
+  depende do gasto). Ao lancar, a fatura sobe sozinha: se ja estava digitada com ela, corrigir.
+
+---
+
+## Aba Contas -- ordem
+
+Reserva de Emergencia no topo; depois tudo por dia de pagamento:
+  Punto (05) > Fatura Nubank (09) > Fatura Amazon (10) > Aluguel (10) > Copel (10) > Voxx (11)
+  > Sanepar (14) > Seg. Obra (14) ... ; Gastos Dinheiro/Piques no fim (ja pagos no ato).
+No mesmo dia, a fatura do cartao vem antes das contas avulsas; depois ordem alfabetica.
+"Fatura Nubank Ultra" e "Fatura Amazon" abrem/recolhem pelo cabecalho (comecam recolhidas);
+o check de fatura paga no cabecalho nao abre/recolhe.
+
+---
+
 ## Convencoes
 
-SubTag   : [J]=Julio via Xus, [U]=Julia, [C]=Claudia/Sogra
+SubTag   : so na Xus ([J]=Julio via Xus, [U]=Julia, [C]=Claudia). Demais pessoas sem sub-tag.
 Prefixo  : [CAR]=carro, [MCD]=mercado, [FAR]=farmacia
 Cores    : Nubank=violet, Amazon=blue, Piques=amber, Boleto=slate
 Tema     : light (fundo #F1F5F9, cards brancos, border slate-100)
@@ -230,13 +267,22 @@ Vercel apos deploy:
   [x] docs/CONTEXT.md + docs/HISTORY.md
   [x] Swagger UI (/swagger)
   [x] Proximo mes refeito + aba Contas + recebidos + Receitas editaveis
+  [x] Valores a Receber: cards colapsaveis, quitados no fim, Geovane linha a linha
+  [x] Data da compra nos lancamentos (Guiado + Rapido)
+  [x] Tag Mercado; graficos de categoria com todos os rotulos
+  [x] Contas e assinaturas ordenadas por dia
+  [x] Arquivos .db fora do git
+  [x] Caminhos atualizados p/ front/ e back/ (Dockerfile, .dockerignore, scripts)
 
 ## Proximos Passos
 
   [ ] DEPLOY: fly deploy --ha=false + VITE_API_URL no Vercel
+      (Vercel: conferir "Root Directory" = front no painel do projeto)
   [ ] Preencher UltraInvoiceTotal Jul/Ago/Set/Out/Nov 2026 (atualmente 0)
   [ ] Importar historico de outros meses via CSV
   [ ] Backup automatico: backup-sqlite.ps1
+  [ ] (opcional) Editar lancamento ajustar a fatura pela diferenca; compra de terceiro no
+      Nubank somar na fatura -- hoje os dois fazem a fatura automatica desviar da real
 
 ## Repositorio
 
