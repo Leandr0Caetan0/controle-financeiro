@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { CycleDetailDto, FixedObligation, ExpenseSource, NewObligation, PatchCycleRequest } from '../../types/api';
 import { api } from '../../api/client';
@@ -6,6 +6,10 @@ import { brl, parseMoney } from '../../lib/fmt';
 import { CheckToggle } from './CheckToggle';
 
 interface Props { detail: CycleDetailDto; onUpdated: () => void }
+
+/** Dia de vencimento das faturas dos cartões. */
+const NUBANK_DUE_DAY = 9;
+const AMAZON_DUE_DAY = 10;
 
 const TrashIcon = () => (
   <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -161,6 +165,9 @@ export function TabContas({ detail, onUpdated }: Props) {
   const { cycle, summary } = detail;
   const [busy, setBusy] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
+  // Faturas dos cartões abrem/recolhem pelo cabeçalho (começam recolhidas, como as assinaturas)
+  const [openCards, setOpenCards] = useState<Record<'nubank' | 'amazon', boolean>>({ nubank: false, amazon: false });
+  const toggleCard = (k: 'nubank' | 'amazon') => setOpenCards(prev => ({ ...prev, [k]: !prev[k] }));
   const currentMonth = isCurrentMonth(cycle.referencePeriod);
   const today = new Date().getDate();
 
@@ -227,16 +234,150 @@ export function TabContas({ detail, onUpdated }: Props) {
     );
   };
 
-  const groupHeader = (title: string, subtitle: string, value: number, checked: boolean, onToggle: () => void, key: string, tone: 'violet' | 'blue') => (
-    <div className={`flex items-center gap-3 px-5 py-3 ${tone === 'violet' ? 'bg-violet-50/70' : 'bg-blue-50/70'} border-y border-slate-100`}>
-      <CheckToggle checked={checked} onToggle={onToggle} busy={busy === key} tone={tone} title={checked ? 'Fatura paga — desmarcar' : 'Marcar fatura como paga'} />
+  const groupHeader = (title: string, subtitle: string, value: number, checked: boolean, onToggle: () => void, key: 'nubank' | 'amazon', tone: 'violet' | 'blue') => (
+    <div
+      role="button"
+      tabIndex={0}
+      aria-expanded={openCards[key]}
+      onClick={() => toggleCard(key)}
+      onKeyDown={ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); toggleCard(key); } }}
+      className={`flex items-center gap-3 px-5 py-3 ${tone === 'violet' ? 'bg-violet-50/70 hover:bg-violet-100/70' : 'bg-blue-50/70 hover:bg-blue-100/70'} border-y border-slate-100 cursor-pointer select-none transition-colors`}
+    >
+      {/* o check marca a fatura como paga sem abrir/recolher a lista */}
+      <span onClick={ev => ev.stopPropagation()} onKeyDown={ev => ev.stopPropagation()}>
+        <CheckToggle checked={checked} onToggle={onToggle} busy={busy === key} tone={tone} title={checked ? 'Fatura paga — desmarcar' : 'Marcar fatura como paga'} />
+      </span>
       <div className="flex-1 min-w-0">
         <p className={`text-sm font-semibold ${tone === 'violet' ? 'text-violet-800' : 'text-blue-800'} ${checked ? 'line-through opacity-60' : ''}`}>{title}</p>
         <p className="text-xs text-slate-400">{subtitle}</p>
       </div>
       <span className={`mono text-sm font-bold ${tone === 'violet' ? 'text-violet-700' : 'text-blue-700'}`}>{brl(value)}</span>
+      <span className="text-slate-400 text-sm">{openCards[key] ? '▲' : '▼'}</span>
     </div>
   );
+
+  /** Lista colapsável — mesma animação das assinaturas (aba Nubank) e de Valores a Receber. */
+  const collapsible = (open: boolean, children: ReactNode) => (
+    <AnimatePresence initial={false}>
+      {open && (
+        <motion.div
+          key="lista"
+          initial={{ opacity: 0, height: 0 }}
+          animate={{ opacity: 1, height: 'auto' }}
+          exit={{ opacity: 0, height: 0 }}
+          transition={{ duration: 0.25, ease: 'easeInOut' }}
+          style={{ overflow: 'hidden' }}
+        >
+          {children}
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+
+  function renderFixa(o: FixedObligation) {
+    const atrasada = currentMonth && !o.paid && o.dueDay < today;
+    return (
+      <div key={o.id} className={`${row} ${atrasada ? 'bg-amber-50' : ''}`}>
+        <CheckToggle checked={o.paid} onToggle={() => { void togglePaid(o); }} busy={busy === `o${o.id}`} title={o.paid ? 'Paga — desmarcar' : 'Marcar como paga'} />
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <p className={`text-sm ${o.paid ? 'text-slate-400 line-through' : o.criticalAlert ? 'text-red-700 font-medium' : 'text-slate-700'}`}>{o.title}</p>
+            {installment(o)}
+            {atrasada && <span className="text-xs bg-amber-200 text-amber-800 px-1.5 py-0.5 rounded font-semibold">ATRASADA</span>}
+          </div>
+          <p className="text-xs text-slate-400">Venc. dia {o.dueDay} · {o.category} · {o.source === 'Piques' ? 'Pix/dinheiro' : 'Boleto'}</p>
+        </div>
+        <button onClick={() => remove(o)} className="opacity-0 group-hover:opacity-100 text-slate-300 hover:text-red-500 transition-all" title="Remover"><TrashIcon /></button>
+        <EditableAmount value={o.amount} onSave={saveAmount(o)} className={o.paid ? 'text-slate-400' : 'text-slate-800'} />
+      </div>
+    );
+  }
+
+  function renderNubank() {
+    return (
+      <div key="renderNubank">
+      {groupHeader(
+        'Fatura Nubank Ultra', `meus gastos + minha parte das assinaturas · vence dia ${String(NUBANK_DUE_DAY).padStart(2, '0')}`,
+        totalNubank, !!cycle.ultraInvoicePaid,
+        () => { void patchCycle('nubank', { ultraInvoicePaid: !cycle.ultraInvoicePaid }); }, 'nubank', 'violet',
+      )}
+      {collapsible(openCards.nubank,
+      <div className="divide-y divide-slate-100">
+        <div className={row}>
+          <span className="w-6" />
+          <p className="flex-1 text-sm text-violet-700">Gastos ULTRA</p>
+          <span className="mono text-sm font-semibold text-violet-700">{brl(gastosNubank)}</span>
+        </div>
+        {nubankObl.map(o => (
+          <div key={o.id} className={row}>
+            <span className="w-6" />
+            <div className="flex-1 min-w-0">
+              <p className="text-sm text-violet-700">{o.title}</p>
+              <p className="text-xs text-slate-400">
+                Cobra dia {o.dueDay}
+                {o.fullInvoiceAmount != null && o.fullInvoiceAmount !== o.amount && ` · cheio ${brl(o.fullInvoiceAmount)}`}
+                {o.splitPeople && o.splitPeople > 1 && ` ÷${o.splitPeople}`}
+              </p>
+            </div>
+            <button
+              onClick={() => toggleCharged(o)}
+              disabled={busy === `o${o.id}`}
+              title={o.paid ? 'Cobrada na fatura — clique para desfazer' : 'Registrar cobrança na fatura'}
+              className={`text-xs px-2 py-0.5 rounded font-semibold border transition-colors ${
+                o.paid ? 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100' : 'bg-white border-violet-300 text-violet-700 hover:bg-violet-50'
+              }`}
+            >
+              {busy === `o${o.id}` ? '…' : o.paid ? '✅ cobrada' : '⚡ registrar'}
+            </button>
+            <button onClick={() => remove(o)} className="opacity-0 group-hover:opacity-100 text-slate-300 hover:text-red-500 transition-all" title="Remover"><TrashIcon /></button>
+            <EditableAmount value={o.amount} onSave={saveAmount(o)} className="text-violet-700" />
+          </div>
+        ))}
+      </div>,
+      )}
+      </div>
+    );
+  }
+
+  function renderAmazon() {
+    return (
+      <div key="renderAmazon">
+      {groupHeader(
+        'Fatura Amazon', `gastos + parcelas · vence dia ${AMAZON_DUE_DAY}`,
+        totalAmazon, !!cycle.amazonInvoicePaid,
+        () => { void patchCycle('amazon', { amazonInvoicePaid: !cycle.amazonInvoicePaid }); }, 'amazon', 'blue',
+      )}
+      {collapsible(openCards.amazon,
+      <div className="divide-y divide-slate-100">
+        <div className={row}>
+          <span className="w-6" />
+          <p className="flex-1 text-sm text-blue-700">Gastos Amazon</p>
+          <span className="mono text-sm font-semibold text-blue-700">{brl(gastosAmazon)}</span>
+        </div>
+        {amazonObl.map(o => (
+          <div key={o.id} className={row}>
+            <span className="w-6" />
+            <div className="flex-1 min-w-0 flex items-center gap-2 flex-wrap">
+              <p className="text-sm text-blue-700 font-medium">{o.title}</p>
+              {installment(o)}
+            </div>
+            <button onClick={() => remove(o)} className="opacity-0 group-hover:opacity-100 text-slate-300 hover:text-red-500 transition-all" title="Remover"><TrashIcon /></button>
+            <EditableAmount value={o.amount} onSave={saveAmount(o)} className="text-blue-700" />
+          </div>
+        ))}
+      </div>,
+      )}
+      </div>
+    );
+  }
+
+  // Ordem por dia de pagamento. Os cartões entram no dia em que a fatura vence;
+  // no mesmo dia, a fatura do cartão vem antes das contas avulsas (ex: Amazon antes do Aluguel).
+  const blocks = [
+    ...fixasObl.map(o => ({ day: o.dueDay, rank: 1, title: o.title, render: () => renderFixa(o) })),
+    { day: NUBANK_DUE_DAY, rank: 0, title: 'Nubank', render: renderNubank },
+    { day: AMAZON_DUE_DAY, rank: 0, title: 'Amazon', render: renderAmazon },
+  ].sort((x, y) => x.day - y.day || x.rank - y.rank || x.title.localeCompare(y.title));
 
   const kpis = [
     { label: 'Total de Contas', value: total, cls: 'text-slate-800' },
@@ -287,90 +428,9 @@ export function TabContas({ detail, onUpdated }: Props) {
           <span className="mono text-sm font-bold text-white">{brl(reserva)}</span>
         </div>
 
-        {/* Contas fixas */}
+        {/* Contas e faturas, por dia de pagamento */}
         <div className="divide-y divide-slate-100">
-          {fixasObl.map(o => {
-            const atrasada = currentMonth && !o.paid && o.dueDay < today;
-            return (
-              <div key={o.id} className={`${row} ${atrasada ? 'bg-amber-50' : ''}`}>
-                <CheckToggle checked={o.paid} onToggle={() => { void togglePaid(o); }} busy={busy === `o${o.id}`} title={o.paid ? 'Paga — desmarcar' : 'Marcar como paga'} />
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <p className={`text-sm ${o.paid ? 'text-slate-400 line-through' : o.criticalAlert ? 'text-red-700 font-medium' : 'text-slate-700'}`}>{o.title}</p>
-                    {installment(o)}
-                    {atrasada && <span className="text-xs bg-amber-200 text-amber-800 px-1.5 py-0.5 rounded font-semibold">ATRASADA</span>}
-                  </div>
-                  <p className="text-xs text-slate-400">Venc. dia {o.dueDay} · {o.category} · {o.source === 'Piques' ? 'Pix/dinheiro' : 'Boleto'}</p>
-                </div>
-                <button onClick={() => remove(o)} className="opacity-0 group-hover:opacity-100 text-slate-300 hover:text-red-500 transition-all" title="Remover"><TrashIcon /></button>
-                <EditableAmount value={o.amount} onSave={saveAmount(o)} className={o.paid ? 'text-slate-400' : 'text-slate-800'} />
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Nubank */}
-        {groupHeader(
-          'Fatura Nubank Ultra', 'meus gastos + minha parte das assinaturas · vence dia 09',
-          totalNubank, !!cycle.ultraInvoicePaid,
-          () => { void patchCycle('nubank', { ultraInvoicePaid: !cycle.ultraInvoicePaid }); }, 'nubank', 'violet',
-        )}
-        <div className="divide-y divide-slate-100">
-          <div className={row}>
-            <span className="w-6" />
-            <p className="flex-1 text-sm text-violet-700">Gastos ULTRA</p>
-            <span className="mono text-sm font-semibold text-violet-700">{brl(gastosNubank)}</span>
-          </div>
-          {nubankObl.map(o => (
-            <div key={o.id} className={row}>
-              <span className="w-6" />
-              <div className="flex-1 min-w-0">
-                <p className="text-sm text-violet-700">{o.title}</p>
-                <p className="text-xs text-slate-400">
-                  Cobra dia {o.dueDay}
-                  {o.fullInvoiceAmount != null && o.fullInvoiceAmount !== o.amount && ` · cheio ${brl(o.fullInvoiceAmount)}`}
-                  {o.splitPeople && o.splitPeople > 1 && ` ÷${o.splitPeople}`}
-                </p>
-              </div>
-              <button
-                onClick={() => toggleCharged(o)}
-                disabled={busy === `o${o.id}`}
-                title={o.paid ? 'Cobrada na fatura — clique para desfazer' : 'Registrar cobrança na fatura'}
-                className={`text-xs px-2 py-0.5 rounded font-semibold border transition-colors ${
-                  o.paid ? 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100' : 'bg-white border-violet-300 text-violet-700 hover:bg-violet-50'
-                }`}
-              >
-                {busy === `o${o.id}` ? '…' : o.paid ? '✅ cobrada' : '⚡ registrar'}
-              </button>
-              <button onClick={() => remove(o)} className="opacity-0 group-hover:opacity-100 text-slate-300 hover:text-red-500 transition-all" title="Remover"><TrashIcon /></button>
-              <EditableAmount value={o.amount} onSave={saveAmount(o)} className="text-violet-700" />
-            </div>
-          ))}
-        </div>
-
-        {/* Amazon */}
-        {groupHeader(
-          'Fatura Cartão Amazon', 'gastos + parcelas · vence dia 10',
-          totalAmazon, !!cycle.amazonInvoicePaid,
-          () => { void patchCycle('amazon', { amazonInvoicePaid: !cycle.amazonInvoicePaid }); }, 'amazon', 'blue',
-        )}
-        <div className="divide-y divide-slate-100">
-          <div className={row}>
-            <span className="w-6" />
-            <p className="flex-1 text-sm text-blue-700">Gastos Amazon</p>
-            <span className="mono text-sm font-semibold text-blue-700">{brl(gastosAmazon)}</span>
-          </div>
-          {amazonObl.map(o => (
-            <div key={o.id} className={row}>
-              <span className="w-6" />
-              <div className="flex-1 min-w-0 flex items-center gap-2 flex-wrap">
-                <p className="text-sm text-blue-700 font-medium">{o.title}</p>
-                {installment(o)}
-              </div>
-              <button onClick={() => remove(o)} className="opacity-0 group-hover:opacity-100 text-slate-300 hover:text-red-500 transition-all" title="Remover"><TrashIcon /></button>
-              <EditableAmount value={o.amount} onSave={saveAmount(o)} className="text-blue-700" />
-            </div>
-          ))}
+          {blocks.map(bl => bl.render())}
         </div>
 
         {/* Dinheiro / Piques */}
