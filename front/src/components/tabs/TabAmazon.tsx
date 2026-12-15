@@ -5,7 +5,7 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid,
 } from 'recharts';
 import type { CycleDetailDto } from '../../types/api';
-import { brl, CHART_COLORS, CATEGORY_COLORS, extractTagPrefix, TAG_PREFIXES } from '../../lib/fmt';
+import { isMyInstallment, brl, CHART_COLORS, CATEGORY_COLORS, extractTagPrefix, TAG_PREFIXES } from '../../lib/fmt';
 import { tooltipStyle, tooltipLabelStyle, tooltipItemStyle, fmtBrl } from './chartUtils';
 import { EntryList } from './EntryList';
 
@@ -16,7 +16,7 @@ export function TabAmazon({ detail, onUpdated }: Props) {
   const [tagFilter, setTagFilter] = useState<string | null>(null);
 
   const entries = useMemo(() =>
-    cycle.expenseEntries.filter(e => e.source === 'AmazonCard' && !e.informationalOnly),
+    cycle.expenseEntries.filter(e => e.source === 'AmazonCard' && !e.informationalOnly && !isMyInstallment(e)),
   [cycle.expenseEntries]);
 
   const total = entries.reduce((s, e) => s + e.amount, 0);
@@ -40,9 +40,14 @@ export function TabAmazon({ detail, onUpdated }: Props) {
     })).sort((a, b) => b.value - a.value);
   }, [entries]);
 
-  const amazonObl = useMemo(() =>
-    cycle.fixedObligations.filter(o => o.source === 'AmazonCard' && o.includeInMyAccounts),
-  [cycle.fixedObligations]);
+  const amazonObl = useMemo(() => [
+    ...cycle.fixedObligations.filter(o => o.source === 'AmazonCard' && o.includeInMyAccounts),
+    // compras parceladas lançadas como gasto
+    ...cycle.expenseEntries.filter(e => e.source === 'AmazonCard' && isMyInstallment(e)).map(e => ({
+      id: -e.id, title: e.description, amount: e.amount, dueDay: 10, category: e.tag,
+      installmentCurrent: e.installmentCurrent, installmentTotal: e.installmentTotal,
+    })),
+  ], [cycle.fixedObligations, cycle.expenseEntries]);
 
   const totalObl = amazonObl.reduce((s, o) => s + o.amount, 0);
 

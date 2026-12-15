@@ -114,6 +114,7 @@ ExpenseEntry
   OwnerId != null  : e valor a receber (aba Valores a Receber)
   IsRecurring      : copiado todo mes (Netflix Xus, CFT Jaum, WellHub Sogra...)
   Received         : valor a receber ja recebido
+  Paid             : parcela minha em Piques/Boleto ja paga (aba Contas)
   SplitGroupId / SplitTotal / SplitWithId : compra dividida ao meio (ver Lancamentos)
 
 IncomeItem
@@ -208,6 +209,16 @@ Tags: Mercado (verde, igual ao prefixo [MCD]), Alimentacao, Farmacia, Higiene, B
   Carro, Moto, Casa, Entretenimento, Beleza, Vestuario, Investimento, Parcela, Repasse, Estorno,
   Emprestimo, Saude, Compras, Streaming, Telefonia, Outros (+ tag livre)
 
+Compra parcelada (Guiado): digita o valor TOTAL e o numero de parcelas (vazio = a vista).
+  Grava Amount = total / parcelas (arredondado ao centavo) e InstallmentCurrent/Total. Comeca em 1;
+  "Neste mes cai a parcela" serve para compra ja em andamento. Proximos meses: rollover avanca.
+  Dividida + parcelada: cada parcela e dividida ao meio.
+  Parcela de compra MINHA (ExpenseEntry.IsMyInstallment / isMyInstallment) e conta do mes: conta em
+  TotalObrigacoesFixas, nao em GastosPorFonte, e nao aparece nas listas de gastos. Fica na aba Contas:
+  Ultra/Amazon dentro da fatura; Piques/Boleto em linha propria com check de pago (campo Paid).
+  Saldo Livre e Prova Real nao mudam. Parcelas de terceiros seguem em Valores a Receber.
+  No modo Rapido, "2/6 34,90" continua sendo o valor DA PARCELA.
+
 Compra dividida ao meio (Guiado, pessoa "Eu" > "Dividir ao meio com alguem"; ExpenseSplitService):
   Digita o valor CHEIO. Gera 2 lancamentos ligados por SplitGroupId:
     minha metade   : OwnerId null, SplitWithId = pessoa; aparece na lista com "pagando metade"
@@ -284,6 +295,7 @@ Vercel apos deploy:
   [x] Valores a Receber: cards colapsaveis, quitados no fim, Geovane linha a linha
   [x] Data da compra nos lancamentos (Guiado + Rapido)
   [x] Compra dividida ao meio com outra pessoa (Guiado)
+  [x] Compra parcelada por valor total + numero de parcelas (Guiado)
   [x] Tag Mercado; graficos de categoria com todos os rotulos
   [x] Contas e assinaturas ordenadas por dia
   [x] Arquivos .db fora do git

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ExpenseEntry, ExpenseSource, SplitEntryRequest, SubTag } from '../types/api';
-import { SOURCE_COLORS, CATEGORY_COLORS, brl, localISODate, daysAgoISO, fmtDateBR } from '../lib/fmt';
+import { SOURCE_COLORS, CATEGORY_COLORS, brl, parseMoney, localISODate, daysAgoISO, fmtDateBR } from '../lib/fmt';
 import { PERSON_CFG, personLabel, splitHalves } from '../lib/people';
 
 const SOURCES: { key: ExpenseSource; short: string }[] = [
@@ -56,7 +56,8 @@ export function ModoGuiado({ cycleId, saving, onSave, onSaveSplit }: Props) {
   const [showCustom, setShowCustom] = useState(false);
   const [subtractFromUltra, setSubtractFromUltra] = useState(false);
   const [informationalOnly, setInformationalOnly] = useState(false);
-  const [installStr, setInstallStr] = useState('');
+  const [installmentsStr, setInstallmentsStr] = useState(''); // nº de parcelas (vazio ou 1 = à vista)
+  const [currentStr, setCurrentStr] = useState('1');         // parcela que cai neste mês
   const [date, setDate] = useState(localISODate()); // data da compra (padrão: hoje)
   const [splitting, setSplitting] = useState(false); // compra minha, dividida ao meio com alguém
   const [splitWithId, setSplitWithId] = useState<string | null>(null);
@@ -82,21 +83,27 @@ export function ModoGuiado({ cycleId, saving, onSave, onSaveSplit }: Props) {
 
   const effectiveTag = showCustom ? (customTag.trim() || 'Geral') : (tag || 'Geral');
 
+  // Parcelado: digita-se o total da compra; o que entra no mês é só o valor da parcela.
+  const total = parseMoney(amountStr);
+  const installments = installmentsStr.trim() === '' ? 1 : parseInt(installmentsStr);
+  const parcelado = installments > 1;
+  const current = parcelado ? parseInt(currentStr) : 1;
+  const installmentsOk = installments >= 1 && current >= 1 && current <= installments;
+  const amount = total === null || !installmentsOk ? null : Math.round((total / installments) * 100) / 100;
+
   function handleSave() {
-    const amount = parseFloat(amountStr.replace(',', '.'));
-    if (isNaN(amount) || !description.trim() || !date) return;
-    const im = installStr.match(/^(\d+)\/(\d+)$/);
+    if (amount === null || !description.trim() || !date || !installmentsOk) return;
     if (splitting) {
       if (!splitWithId) return;
       onSaveSplit({
         description: description.trim(),
-        amount, // valor cheio: o backend divide e atualiza a fatura
+        amount, // valor cheio (da parcela, se parcelado): o backend divide e atualiza a fatura
         date,
         source,
         splitWithId,
         tag: effectiveTag,
-        installmentCurrent: im ? parseInt(im[1]) : undefined,
-        installmentTotal: im ? parseInt(im[2]) : undefined,
+        installmentCurrent: parcelado ? current : undefined,
+        installmentTotal: parcelado ? installments : undefined,
       });
       return;
     }
@@ -108,8 +115,8 @@ export function ModoGuiado({ cycleId, saving, onSave, onSaveSplit }: Props) {
       ownerId: ownerId === 'eu' ? undefined : ownerId,
       subTag: subTag ?? undefined,
       tag: effectiveTag,
-      installmentCurrent: im ? parseInt(im[1]) : undefined,
-      installmentTotal: im ? parseInt(im[2]) : undefined,
+      installmentCurrent: parcelado ? current : undefined,
+      installmentTotal: parcelado ? installments : undefined,
       subtractFromUltra,
       informationalOnly,
       criticalAlert: false,
@@ -119,8 +126,7 @@ export function ModoGuiado({ cycleId, saving, onSave, onSaveSplit }: Props) {
 
   const isThirdParty = ownerId !== 'eu';
   const selectedPerson = PEOPLE.find(p => p.id === ownerId);
-  const typedAmount = parseFloat(amountStr.replace(',', '.'));
-  const halves = splitting && !isNaN(typedAmount) ? splitHalves(typedAmount) : null;
+  const halves = splitting && amount !== null ? splitHalves(amount) : null;
 
   return (
     <div className="flex flex-col gap-4">
@@ -220,7 +226,7 @@ export function ModoGuiado({ cycleId, saving, onSave, onSaveSplit }: Props) {
           />
         </div>
         <div>
-          <label className="block text-xs text-slate-500 mb-1 uppercase tracking-wider font-medium">{splitting ? 'Valor cheio (R$)' : 'Valor (R$)'}</label>
+          <label className="block text-xs text-slate-500 mb-1 uppercase tracking-wider font-medium">{parcelado ? 'Valor total (R$)' : splitting ? 'Valor cheio (R$)' : 'Valor (R$)'}</label>
           <input value={amountStr} onChange={e => setAmountStr(e.target.value)}
             placeholder="-50 ou 34,90"
             className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-800 placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-violet-400 focus:border-violet-400 mono text-sm"
@@ -298,11 +304,20 @@ export function ModoGuiado({ cycleId, saving, onSave, onSaveSplit }: Props) {
             </div>
           </div>
           <div>
-          <label className="block text-xs text-slate-500 mb-1 uppercase tracking-wider font-medium">Parcela (ex: 2/6)</label>
-          <input value={installStr} onChange={e => setInstallStr(e.target.value)}
-            placeholder="2/6"
+          <label className="block text-xs text-slate-500 mb-1 uppercase tracking-wider font-medium">Número de parcelas</label>
+          <input value={installmentsStr} onChange={e => setInstallmentsStr(e.target.value.replace(/\D/g, ''))}
+            placeholder="à vista" inputMode="numeric"
             className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-800 placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-violet-400 focus:border-violet-400 mono text-sm"
           />
+          {parcelado && (
+            <label className="flex items-center gap-2 mt-1.5 text-xs text-slate-500">
+              Neste mês cai a parcela
+              <input value={currentStr} onChange={e => setCurrentStr(e.target.value.replace(/\D/g, ''))} inputMode="numeric"
+                className="w-12 text-center bg-slate-50 border border-slate-200 rounded-md px-1.5 py-0.5 text-slate-800 mono focus:outline-none focus:ring-1 focus:ring-violet-400"
+              />
+              de {installments}
+            </label>
+          )}
           </div>
         </div>
       </div>
@@ -345,21 +360,30 @@ export function ModoGuiado({ cycleId, saving, onSave, onSaveSplit }: Props) {
               <span className="bg-violet-100 text-violet-700 px-1.5 py-0.5 rounded">@{selectedPerson.label}</span>
             )}
             <span className="mono font-semibold text-slate-800">
-              {isNaN(parseFloat(amountStr.replace(',', '.'))) ? '?' : `R$ ${parseFloat(amountStr.replace(',', '.')).toFixed(2)}`}
+              {total === null ? '?' : brl(total)}
             </span>
           </div>
+        </div>
+      )}
+
+      {/* Como a compra parcelada vai ser lançada */}
+      {parcelado && amount !== null && (
+        <div className="bg-violet-50 border border-violet-200 rounded-lg px-3 py-2 text-xs text-violet-800">
+          <b className="mono">{installments}x de {brl(amount)}</b> · neste mês entra a parcela {current}/{installments}
+          {!isThirdParty && !informationalOnly && ', na aba Contas'}
+          {current < installments && '; as próximas entram sozinhas a cada mês novo'}
         </div>
       )}
 
       {/* Como a compra dividida vai ser lançada */}
       {halves && splitWithId && (
         <div className="bg-sky-50 border border-sky-200 rounded-lg px-3 py-2 text-xs text-sky-800 flex flex-col gap-0.5">
-          <span>Você paga <b className="mono">{brl(halves.mine)}</b> · {personLabel(splitWithId)} te deve <b className="mono">{brl(halves.theirs)}</b></span>
-          {source === 'NubankUltra' && <span className="text-sky-600">A fatura do Ultra sobe pelo valor cheio: <span className="mono">{brl(typedAmount)}</span></span>}
+          <span>Você paga <b className="mono">{brl(halves.mine)}</b> · {personLabel(splitWithId)} te deve <b className="mono">{brl(halves.theirs)}</b>{parcelado && ' por parcela'}</span>
+          {source === 'NubankUltra' && <span className="text-sky-600">A fatura do Ultra sobe pelo valor cheio: <span className="mono">{brl(amount!)}</span></span>}
         </div>
       )}
 
-      <button onClick={handleSave} disabled={saving || !description.trim() || !amountStr || !date || (splitting && !splitWithId)}
+      <button onClick={handleSave} disabled={saving || !description.trim() || amount === null || !date || (splitting && !splitWithId)}
         className="w-full bg-violet-600 hover:bg-violet-500 disabled:opacity-40 text-white font-medium rounded-lg py-2.5 transition-colors text-sm"
       >{saving ? 'Salvando…' : '📋 Salvar Lançamento'}</button>
     </div>

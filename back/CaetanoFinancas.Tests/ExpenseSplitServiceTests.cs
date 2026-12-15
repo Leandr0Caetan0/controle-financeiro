@@ -48,6 +48,35 @@ public sealed class ExpenseSplitServiceTests
     }
 
     [Fact]
+    public void Parcela_ContaComoObrigacao_NaoComoGasto_EContinuaNaProvaReal()
+    {
+        var parcela = new ExpenseEntry { Description = "Sonda", Amount = 275m, Source = ExpenseSource.NubankUltra, Tag = "Carro", InstallmentCurrent = 1, InstallmentTotal = 2 };
+        var avista = new ExpenseEntry { Description = "Ovos", Amount = 20m, Source = ExpenseSource.NubankUltra, Tag = "Mercado" };
+        var svc = new FinancialCalculationService();
+
+        var sum = svc.CalculateMonthSummary([], [], [parcela, avista], 0m);
+
+        Assert.Equal(275m, sum.TotalObrigacoesFixas);
+        Assert.Equal(20m, sum.TotalGastosPorFonte);
+        Assert.Equal(20m, sum.GastosPorFonte["NubankUltra"]);
+        Assert.Equal(-295m, sum.SaldoLivreDoMes);
+        Assert.Equal(0m, svc.CalculateUltraReconciliation(295m, [], [parcela, avista]).Diferenca);
+    }
+
+    [Fact]
+    public void ParcelaEmBoleto_ProximoMesNasceNaoPaga_EVenceNoDiaDaCompra()
+    {
+        var cycle = new MonthCycle { Id = "2027-01", Label = "Janeiro 2027", ReferencePeriod = new DateOnly(2027, 1, 1) };
+        cycle.ExpenseEntries.Add(new ExpenseEntry { Description = "Sofá", Amount = 200m, Date = new DateOnly(2026, 12, 15), Source = ExpenseSource.BoletoOutros, Tag = "Casa", InstallmentCurrent = 1, InstallmentTotal = 2, Paid = true });
+
+        var fev = Assert.Single(new CycleRolloverService().BuildNext(cycle).ExpenseEntries);
+
+        Assert.False(fev.Paid);
+        Assert.Equal(15, fev.DueDay);
+        Assert.Equal(0m, new CycleRolloverService().BuildNext(cycle).UltraInvoiceTotal);
+    }
+
+    [Fact]
     public void Parcelada_ProximoMesCopiaAsDuasMetadesLigadas()
     {
         var (mine, theirs) = Split(100m, ExpenseSource.NubankUltra, 1, 3);

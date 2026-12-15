@@ -147,8 +147,8 @@ public sealed class FinancialCalculationService
     ///
     /// SaldoLivreDoMes = Receitas - ObrigacoesFixas - GastosPorFonte - ReservaEmergencia
     ///
-    /// ObrigacoesFixas → apenas itens com IncludeInMyAccounts=true
-    /// GastosPorFonte  → Σ ExpenseEntries não-informacionais, agrupados por Source
+    /// ObrigacoesFixas → itens com IncludeInMyAccounts=true + parcelas das minhas compras
+    /// GastosPorFonte  → Σ ExpenseEntries não-informacionais e não parcelados, agrupados por Source
     /// </summary>
     public MonthSummaryResult CalculateMonthSummary(
         IEnumerable<IncomeItem> incomeItems,
@@ -160,7 +160,8 @@ public sealed class FinancialCalculationService
 
         var totalObrigacoesFixas = fixedObligations
             .Where(f => f.IncludeInMyAccounts)
-            .Sum(f => f.Amount);
+            .Sum(f => f.Amount)
+            + expenseEntries.Where(e => e.IsMyInstallment()).Sum(e => e.Amount);
 
         // SaldoLivre usa apenas gastos PRÓPRIOS (SubtractFromUltra=false)
         // Terceiros (SubtractFromUltra=true) são reembolsados — não saem do bolso de Leandro
@@ -168,7 +169,7 @@ public sealed class FinancialCalculationService
             .Where(e => !e.InformationalOnly)
             .ToList();
 
-        var meusProprios = nonInfoExpenses.Where(e => !e.SubtractFromUltra).ToList();
+        var meusProprios = nonInfoExpenses.Where(e => !e.SubtractFromUltra && !e.IsMyInstallment()).ToList();
 
         var gastosPorFonte = meusProprios
             .GroupBy(e => e.Source.ToString())

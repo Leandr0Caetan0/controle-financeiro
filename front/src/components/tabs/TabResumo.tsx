@@ -5,7 +5,7 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid,
 } from 'recharts';
 import type { CycleDetailDto } from '../../types/api';
-import { brl, CHART_COLORS, SOURCE_COLORS, SOURCE_LABELS } from '../../lib/fmt';
+import { isMyInstallment, brl, CHART_COLORS, SOURCE_COLORS, SOURCE_LABELS } from '../../lib/fmt';
 import { tooltipStyle, tooltipLabelStyle, tooltipItemStyle, fmtBrl } from './chartUtils';
 
 interface Props {
@@ -81,11 +81,14 @@ export function TabResumo({ detail }: Props) {
     for (const obl of cycle.fixedObligations.filter(o => o.includeInMyAccounts)) {
       map[obl.category] = (map[obl.category] ?? 0) + obl.amount;
     }
+    for (const e of cycle.expenseEntries.filter(isMyInstallment)) {
+      map[e.tag] = (map[e.tag] ?? 0) + e.amount;
+    }
     return Object.entries(map)
       .map(([cat, val]) => ({ name: cat, value: val }))
       .sort((a, b) => b.value - a.value)
       .slice(0, 8);
-  }, [cycle.fixedObligations]);
+  }, [cycle.fixedObligations, cycle.expenseEntries]);
 
   const statusCfg = {
     Exata:          { label: 'Prova Real OK ✓',  bg: 'bg-emerald-50 border-emerald-200', color: 'text-emerald-700', icon: '✅' },

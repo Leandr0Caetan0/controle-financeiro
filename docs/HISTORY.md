@@ -291,6 +291,11 @@ IsContract para o aluguel (09/12 avanca e nao some), fatura nasce com os parcela
   lista e "metade de R$X" em Valores a Receber. Nessas compras, editar e remover ja ajustam a
   fatura (os 2 achados da Sessao 6 seguem abertos para lancamentos comuns).
 - PERSON_CFG (nomes, cores e icones das pessoas) movido para front/src/lib/people.ts.
+- Parcelado no Guiado: valor total + numero de parcelas (antes "2/6" + valor da parcela).
+  Valores a Receber mostra "parcela 1/6".
+- Compras parceladas minhas sairam das listas de gastos e foram para a aba Contas (dentro da fatura
+  do cartao, ou linha com check em Piques/Boleto). Nova coluna ExpenseEntries.Paid.
+- Bug corrigido: "1.200,50" era lido como 1,20 no Guiado e na edicao (agora parseMoney).
 
 ---
 

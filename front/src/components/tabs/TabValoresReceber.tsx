@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
 import type { ExpenseEntry } from '../../types/api';
-import { brl, CHART_COLORS } from '../../lib/fmt';
+import { brl, CHART_COLORS, installmentLabel } from '../../lib/fmt';
 import { PERSON_CFG } from '../../lib/people';
 import { api } from '../../api/client';
 import { tooltipStyle, tooltipLabelStyle, tooltipItemStyle, fmtBrl } from './chartUtils';
@@ -145,6 +145,7 @@ export function TabValoresReceber({ cycleId, entries, onUpdated }: Props) {
                       <p className="text-xs text-slate-400">
                         {e.tag}
                         {isNubankThirdParty(e) && ' · na fatura Nubank'}
+                        {installmentLabel(e) && ` · parcela ${installmentLabel(e)}`}
                         {e.splitTotal != null && ` · metade de ${brl(e.splitTotal)}`}
                         {e.isRecurring && ' · mensal'}
                         {e.dueDay ? ` · dia ${e.dueDay}` : ''}

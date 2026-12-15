@@ -57,6 +57,15 @@ public sealed class ExpenseEntry
     /// <summary>Valor a receber de terceiro já foi recebido (aba Valores a Receber).</summary>
     public bool Received { get; set; }
 
+    /// <summary>Parcela minha fora dos cartões (Piques/Boleto) já paga neste mês (aba Contas).</summary>
+    public bool Paid { get; set; }
+
+    /// <summary>
+    /// Parcela de uma compra minha: é conta do mês (aba Contas), não entra na lista de gastos.
+    /// </summary>
+    public bool IsMyInstallment() =>
+        InstallmentTotal.HasValue && OwnerId is null && !SubtractFromUltra && !InformationalOnly;
+
     /// <summary>Liga as duas metades de uma compra dividida. Null = compra não dividida.</summary>
     public string? SplitGroupId { get; set; }
 

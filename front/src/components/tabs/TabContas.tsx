@@ -1,8 +1,9 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import type { CycleDetailDto, FixedObligation, ExpenseSource, NewObligation, PatchCycleRequest } from '../../types/api';
+import type { CycleDetailDto, ExpenseEntry, FixedObligation, ExpenseSource, NewObligation, PatchCycleRequest } from '../../types/api';
 import { api } from '../../api/client';
-import { brl, parseMoney } from '../../lib/fmt';
+import { brl, isMyInstallment, parseMoney } from '../../lib/fmt';
+import { personLabel } from '../../lib/people';
 import { CheckToggle } from './CheckToggle';
 
 interface Props { detail: CycleDetailDto; onUpdated: () => void }
@@ -193,14 +194,20 @@ export function TabContas({ detail, onUpdated }: Props) {
   const amazonObl = minhas.filter(o => o.source === 'AmazonCard');
   const fixasObl  = minhas.filter(o => o.source !== 'NubankUltra' && o.source !== 'AmazonCard');
 
-  const gastos = summary.gastosPorFonte;
+  // Compras parceladas: contas do mês, fora das listas de gastos
+  const parcelas = useMemo(() => cycle.expenseEntries.filter(isMyInstallment), [cycle.expenseEntries]);
+  const parcNubank = parcelas.filter(e => e.source === 'NubankUltra');
+  const parcAmazon = parcelas.filter(e => e.source === 'AmazonCard');
+  const parcAvulsas = parcelas.filter(e => e.source !== 'NubankUltra' && e.source !== 'AmazonCard');
+
+  const gastos = summary.gastosPorFonte; // já vem sem as parcelas
   const gastosNubank = gastos['NubankUltra'] ?? 0;
   const gastosAmazon = gastos['AmazonCard'] ?? 0;
   const gastosPiques = (gastos['Piques'] ?? 0) + (gastos['BoletoOutros'] ?? 0);
 
-  const sum = (list: FixedObligation[]) => list.reduce((s, o) => s + o.amount, 0);
-  const totalNubank = gastosNubank + sum(nubankObl);
-  const totalAmazon = gastosAmazon + sum(amazonObl);
+  const sum = (list: { amount: number }[]) => list.reduce((s, o) => s + o.amount, 0);
+  const totalNubank = gastosNubank + sum(nubankObl) + sum(parcNubank);
+  const totalAmazon = gastosAmazon + sum(amazonObl) + sum(parcAmazon);
   const reserva = cycle.emergencyReserveTarget;
 
   const total = summary.totalObrigacoesFixas + summary.totalGastosPorFonte + summary.reservaEmergencia;
@@ -209,6 +216,7 @@ export function TabContas({ detail, onUpdated }: Props) {
     (cycle.ultraInvoicePaid ? totalNubank : 0) +
     (cycle.amazonInvoicePaid ? totalAmazon : 0) +
     sum(fixasObl.filter(o => o.paid)) +
+    sum(parcAvulsas.filter(e => e.paid)) +
     gastosPiques; // dinheiro/Pix já saiu do bolso
   const falta = total - pago;
 
@@ -228,6 +236,16 @@ export function TabContas({ detail, onUpdated }: Props) {
     await api.patchObligation(cycle.id, o.id, patch);
     onUpdated();
   };
+  const saveParcela = (e: ExpenseEntry) => async (v: number) => {
+    // Dividida: o valor editado é a minha metade; o cheio acompanha.
+    await api.patchEntry(cycle.id, e.id, e.splitWithId ? { splitTotal: Math.round(v * 200) / 100 } : { amount: v });
+    onUpdated();
+  };
+  function removeParcela(e: ExpenseEntry) {
+    const outra = e.splitWithId ? ` A metade de ${personLabel(e.splitWithId)} também sai de Valores a Receber.` : '';
+    if (!confirm(`Remover a compra parcelada "${e.description}" deste mês?${outra}`)) return;
+    void run(`pd${e.id}`, () => api.deleteEntry(cycle.id, e.id));
+  }
   function remove(o: FixedObligation) {
     if (!confirm(`Remover "${o.title}" deste mês?`)) return;
     void run(`d${o.id}`, () => api.deleteObligation(cycle.id, o.id));
@@ -238,7 +256,7 @@ export function TabContas({ detail, onUpdated }: Props) {
   }
 
   const row = 'flex items-center gap-3 px-5 py-2.5 hover:bg-slate-50 transition-colors group';
-  const installment = (o: FixedObligation) => {
+  const installment = (o: Pick<FixedObligation, 'installmentCurrent' | 'installmentTotal' | 'isContract'>) => {
     if (o.installmentCurrent == null || o.installmentTotal == null) return null;
     const vencido = o.isContract && o.installmentCurrent > o.installmentTotal;
     return (
@@ -311,11 +329,41 @@ export function TabContas({ detail, onUpdated }: Props) {
     );
   }
 
+  /** Compra parcelada. Nos cartões quem é paga é a fatura; em Piques/Boleto a própria parcela tem check. */
+  function renderParcela(e: ExpenseEntry, tone: 'violet' | 'blue' | 'slate') {
+    const avulsa = tone === 'slate';
+    const dia = e.dueDay ?? Number(e.date.slice(8, 10));
+    const atrasada = avulsa && currentMonth && !e.paid && dia < today;
+    const color = avulsa ? (e.paid ? 'text-slate-400' : 'text-slate-700') : tone === 'violet' ? 'text-violet-700' : 'text-blue-700';
+    return (
+      <div key={`e${e.id}`} className={`${row} ${atrasada ? 'bg-amber-50' : ''}`}>
+        {avulsa
+          ? <CheckToggle checked={!!e.paid} onToggle={() => { void run(`e${e.id}`, () => api.patchEntry(cycle.id, e.id, { paid: !e.paid })); }} busy={busy === `e${e.id}`} title={e.paid ? 'Paga — desmarcar' : 'Marcar como paga'} />
+          : <span className="w-6" />}
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <p className={`text-sm ${color} ${avulsa && e.paid ? 'line-through' : ''}`}>{e.description}</p>
+            {installment(e)}
+            {atrasada && <span className="text-xs bg-amber-200 text-amber-800 px-1.5 py-0.5 rounded font-semibold">ATRASADA</span>}
+          </div>
+          <p className="text-xs text-slate-400">
+            {avulsa && `Venc. dia ${dia} · `}{e.tag}
+            {avulsa && ` · ${e.source === 'Piques' ? 'Pix/dinheiro' : 'Boleto'}`}
+            {e.splitWithId && ` · pagando metade, ÷2 com ${personLabel(e.splitWithId)}`}
+            {e.splitTotal != null && ` · parcela cheia ${brl(e.splitTotal)}`}
+          </p>
+        </div>
+        <button onClick={() => removeParcela(e)} className="opacity-0 group-hover:opacity-100 text-slate-300 hover:text-red-500 transition-all" title="Remover"><TrashIcon /></button>
+        <EditableAmount value={e.amount} onSave={saveParcela(e)} className={color} />
+      </div>
+    );
+  }
+
   function renderNubank() {
     return (
       <div key="renderNubank">
       {groupHeader(
-        'Fatura Nubank Ultra', `meus gastos + minha parte das assinaturas · vence dia ${String(NUBANK_DUE_DAY).padStart(2, '0')}`,
+        'Fatura Nubank Ultra', `meus gastos + parcelas + minha parte das assinaturas · vence dia ${String(NUBANK_DUE_DAY).padStart(2, '0')}`,
         totalNubank, !!cycle.ultraInvoicePaid,
         () => { void patchCycle('nubank', { ultraInvoicePaid: !cycle.ultraInvoicePaid }); }, 'nubank', 'violet',
       )}
@@ -326,6 +374,7 @@ export function TabContas({ detail, onUpdated }: Props) {
           <p className="flex-1 text-sm text-violet-700">Gastos ULTRA</p>
           <span className="mono text-sm font-semibold text-violet-700">{brl(gastosNubank)}</span>
         </div>
+        {parcNubank.map(e => renderParcela(e, 'violet'))}
         {nubankObl.map(o => (
           <div key={o.id} className={row}>
             <span className="w-6" />
@@ -372,6 +421,7 @@ export function TabContas({ detail, onUpdated }: Props) {
           <p className="flex-1 text-sm text-blue-700">Gastos Amazon</p>
           <span className="mono text-sm font-semibold text-blue-700">{brl(gastosAmazon)}</span>
         </div>
+        {parcAmazon.map(e => renderParcela(e, 'blue'))}
         {amazonObl.map(o => (
           <div key={o.id} className={row}>
             <span className="w-6" />
@@ -393,6 +443,7 @@ export function TabContas({ detail, onUpdated }: Props) {
   // no mesmo dia, a fatura do cartão vem antes das contas avulsas (ex: Amazon antes do Aluguel).
   const blocks = [
     ...fixasObl.map(o => ({ day: o.dueDay, rank: 1, title: o.title, render: () => renderFixa(o) })),
+    ...parcAvulsas.map(e => ({ day: e.dueDay ?? Number(e.date.slice(8, 10)), rank: 1, title: e.description, render: () => renderParcela(e, 'slate') })),
     { day: NUBANK_DUE_DAY, rank: 0, title: 'Nubank', render: renderNubank },
     { day: AMAZON_DUE_DAY, rank: 0, title: 'Amazon', render: renderAmazon },
   ].sort((x, y) => x.day - y.day || x.rank - y.rank || x.title.localeCompare(y.title));

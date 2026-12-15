@@ -5,7 +5,7 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid,
 } from 'recharts';
 import type { ExpenseEntry, CycleDetailDto } from '../../types/api';
-import { brl, CHART_COLORS, CATEGORY_COLORS, TAG_PREFIXES, extractTagPrefix } from '../../lib/fmt';
+import { isMyInstallment, brl, CHART_COLORS, CATEGORY_COLORS, TAG_PREFIXES, extractTagPrefix } from '../../lib/fmt';
 import { tooltipStyle, tooltipLabelStyle, tooltipItemStyle, fmtBrl } from './chartUtils';
 import { api } from '../../api/client';
 import { EntryList } from './EntryList';
@@ -73,8 +73,12 @@ export function TabNubank({ detail, onUpdated }: Props) {
 
   const meusGastos = useMemo(() =>
     cycle.expenseEntries.filter(e =>
-      e.source === 'NubankUltra' && !e.subtractFromUltra && !e.informationalOnly
+      e.source === 'NubankUltra' && !e.subtractFromUltra && !e.informationalOnly && !isMyInstallment(e)
     ), [cycle.expenseEntries]);
+  // Parcelas ficam na aba Contas, dentro da fatura
+  const totalParcelas = cycle.expenseEntries
+    .filter(e => e.source === 'NubankUltra' && isMyInstallment(e))
+    .reduce((s, e) => s + e.amount, 0);
 
   const byTag = useMemo(() => {
     const map: Record<string, number> = {};
@@ -142,7 +146,7 @@ export function TabNubank({ detail, onUpdated }: Props) {
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }} className="card p-4">
           <p className="text-xs text-slate-500 uppercase tracking-wider font-medium mb-1">Meus Gastos</p>
           <p className="mono text-2xl font-bold text-violet-700">{brl(total)}</p>
-          <p className="text-xs text-slate-400 mt-1">{meusGastos.length} lançamentos</p>
+          <p className="text-xs text-slate-400 mt-1">{meusGastos.length} lançamentos{totalParcelas !== 0 && ` · + ${brl(totalParcelas)} parcelado (Contas)`}</p>
         </motion.div>
 
         {/* Terceiros */}

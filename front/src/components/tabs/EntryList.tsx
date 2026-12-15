@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { ExpenseEntry } from '../../types/api';
-import { brl, CATEGORY_COLORS, CHART_COLORS, TAG_PREFIXES, extractTagPrefix } from '../../lib/fmt';
+import { brl, installmentLabel, parseMoney, CATEGORY_COLORS, CHART_COLORS, TAG_PREFIXES, extractTagPrefix } from '../../lib/fmt';
 import { personLabel } from '../../lib/people';
 import { api } from '../../api/client';
 
@@ -77,8 +77,8 @@ export function EntryList({ cycleId, entries, accentColor, onUpdated, byTag, tag
 
   async function saveEdit() {
     if (!editing) return;
-    const amount = parseFloat(editing.amount.replace(',', '.'));
-    if (isNaN(amount)) return;
+    const amount = parseMoney(editing.amount);
+    if (amount === null) return;
     setSaving(true);
     try {
       await api.patchEntry(cycleId, editing.id, {
@@ -220,9 +220,10 @@ export function EntryList({ cycleId, entries, accentColor, onUpdated, byTag, tag
                     </p>
                     <p className="text-xs text-slate-400">
                       {e.date} · {e.tag}
+                      {installmentLabel(e) && ` · parcela ${installmentLabel(e)}`}
                       {e.splitWithId && (
                         <span className="ml-1.5 px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 font-medium">
-                          pagando metade · ÷2 com {personLabel(e.splitWithId)}{e.splitTotal != null && ` · total ${brl(e.splitTotal)}`}
+                          pagando metade · ÷2 com {personLabel(e.splitWithId)}{e.splitTotal != null && ` · ${e.installmentTotal ? 'parcela cheia' : 'total'} ${brl(e.splitTotal)}`}
                         </span>
                       )}
                     </p>

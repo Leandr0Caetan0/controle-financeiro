@@ -5,7 +5,7 @@ import {
   BarChart, Bar, XAxis, YAxis,
 } from 'recharts';
 import type { CycleDetailDto } from '../../types/api';
-import { brl, CHART_COLORS, CATEGORY_COLORS, extractTagPrefix, TAG_PREFIXES } from '../../lib/fmt';
+import { isMyInstallment, brl, CHART_COLORS, CATEGORY_COLORS, extractTagPrefix, TAG_PREFIXES } from '../../lib/fmt';
 import { tooltipStyle, tooltipLabelStyle, tooltipItemStyle, fmtBrl } from './chartUtils';
 import { EntryList } from './EntryList';
 
@@ -16,7 +16,7 @@ export function TabPiques({ detail, onUpdated }: Props) {
   const [tagFilter, setTagFilter] = useState<string | null>(null);
 
   const entries = useMemo(() =>
-    cycle.expenseEntries.filter(e => e.source === 'Piques' && !e.informationalOnly),
+    cycle.expenseEntries.filter(e => e.source === 'Piques' && !e.informationalOnly && !isMyInstallment(e)),
   [cycle.expenseEntries]);
 
   const total = entries.reduce((s, e) => s + e.amount, 0);

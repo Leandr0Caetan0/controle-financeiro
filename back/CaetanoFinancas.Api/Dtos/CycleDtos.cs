@@ -46,7 +46,8 @@ public sealed record PatchEntryRequest(
     bool? IsRecurring = null,
     bool? Received = null,
     bool? ClearSubTag = null,
-    decimal? SplitTotal = null
+    decimal? SplitTotal = null,
+    bool? Paid = null
 );
 
 /// <summary>Compra dividida ao meio. Amount é o valor CHEIO (ou o valor cheio da parcela).</summary>

@@ -19,6 +19,7 @@ public static class SchemaUpgrader
         ("IncomeItems",      "DefaultAmount",     "TEXT NULL"),
         ("ExpenseEntries",   "IsRecurring",       "INTEGER NOT NULL DEFAULT 0"),
         ("ExpenseEntries",   "Received",          "INTEGER NOT NULL DEFAULT 0"),
+        ("ExpenseEntries",   "Paid",              "INTEGER NOT NULL DEFAULT 0"),
         ("ExpenseEntries",   "SplitGroupId",      "TEXT NULL"),
         ("ExpenseEntries",   "SplitTotal",        "TEXT NULL"),
         ("ExpenseEntries",   "SplitWithId",       "TEXT NULL"),

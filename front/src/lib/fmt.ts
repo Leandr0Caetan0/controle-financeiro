@@ -28,10 +28,22 @@ export function fmtDateBR(iso: string): string {
   return d && m && y ? `${d}/${m}/${y}` : iso;
 }
 
-/** Lê valor digitado em R$. Aceita "1.340,78", "1340,78" e "1340.78". */
+/** Parcela de compra minha: é conta do mês (aba Contas), fora das listas de gastos. Igual a ExpenseEntry.IsMyInstallment. */
+export function isMyInstallment(e: { installmentTotal?: number | null; ownerId?: string | null; subtractFromUltra: boolean; informationalOnly: boolean }): boolean {
+  return e.installmentTotal != null && !e.ownerId && !e.subtractFromUltra && !e.informationalOnly;
+}
+
+/** "2/6" da parcela, ou null se não é parcelado ou se a descrição já traz a parcela, ex: "Carro (08/10)". */
+export function installmentLabel(e: { description: string; installmentCurrent?: number | null; installmentTotal?: number | null }): string | null {
+  const { installmentCurrent: c, installmentTotal: t } = e;
+  if (c == null || t == null || new RegExp(`(?<!\\d)0?${c}\\s*/\\s*0?${t}(?!\\d)`).test(e.description)) return null;
+  return `${c}/${t}`;
+}
+
+/** Lê valor digitado em R$. Aceita "1.340,78", "1340,78", "1340.78" e "1.340" (milhar). */
 export function parseMoney(v: string): number | null {
   const s = v.trim().replace(/^R\$\s*/, '');
-  const normalized = s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s;
+  const normalized = s.includes(',') || /^-?\d{1,3}(\.\d{3})+$/.test(s) ? s.replace(/\./g, '').replace(',', '.') : s;
   const n = parseFloat(normalized);
   return isNaN(n) ? null : n;
 }

@@ -318,6 +318,7 @@ public class CyclesController : ControllerBase
         if (patch.CriticalAlert is not null)      entry.CriticalAlert      = patch.CriticalAlert.Value;
         if (patch.IsRecurring is not null)        entry.IsRecurring        = patch.IsRecurring.Value;
         if (patch.Received is not null)           entry.Received           = patch.Received.Value;
+        if (patch.Paid is not null)               entry.Paid               = patch.Paid.Value;
 
         await _db.SaveChangesAsync();
         return Ok(entry);

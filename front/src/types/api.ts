@@ -67,6 +67,8 @@ export interface ExpenseEntry {
   isRecurring?: boolean;
   /** Valor a receber já recebido. */
   received?: boolean;
+  /** Parcela minha fora dos cartões já paga (aba Contas). */
+  paid?: boolean;
   /** Compra dividida ao meio: liga a minha metade à da outra pessoa. */
   splitGroupId?: string | null;
   /** Valor cheio da compra dividida (amount é só a metade). */
@@ -157,6 +159,7 @@ export interface SplitEntryRequest {
 export interface PatchEntryRequest {
   /** Só em compra dividida: novo valor cheio. */
   splitTotal?: number;
+  paid?: boolean;
   description?: string;
   amount?: number;
   date?: string;

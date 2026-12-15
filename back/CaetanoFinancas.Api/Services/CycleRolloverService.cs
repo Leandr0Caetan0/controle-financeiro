@@ -127,7 +127,9 @@ public sealed class CycleRolloverService
                 Description = description,
                 Amount = entry.Amount,
                 Date = nextDate,
-                DueDay = entry.DueDay,
+                // Parcela fora dos cartões vence no dia da compra (a Date do clone vira dia 1)
+                DueDay = entry.DueDay ?? (entry.IsMyInstallment() && entry.Source is ExpenseSource.Piques or ExpenseSource.BoletoOutros
+                    ? entry.Date.Day : null),
                 Source = entry.Source,
                 OwnerId = entry.OwnerId,
                 SubTag = entry.SubTag,
