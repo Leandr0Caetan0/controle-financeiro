@@ -282,6 +282,18 @@ IsContract para o aluguel (09/12 avanca e nao some), fatura nasce com os parcela
 
 ---
 
+## SESSAO 7 - 15/12/2026
+
+- Netflix: R$59,90 -> R$71,90 a partir de 12/12 (ciclo Jan/2027); metade de cada um R$35,95
+  (assinatura e "Netflix Xus"). Dez/2026 e anteriores mantidos. Alterado via API.
+- Compra dividida ao meio: POST /entries/split, ExpenseSplitService, colunas SplitGroupId,
+  SplitTotal e SplitWithId (SchemaUpgrader). Opcao no modo Guiado, aviso "pagando metade" na
+  lista e "metade de R$X" em Valores a Receber. Nessas compras, editar e remover ja ajustam a
+  fatura (os 2 achados da Sessao 6 seguem abertos para lancamentos comuns).
+- PERSON_CFG (nomes, cores e icones das pessoas) movido para front/src/lib/people.ts.
+
+---
+
 ## Decisoes Tecnicas Importantes
 
 ### [SUBSTITUIDA em 06/12/2026] Por que NAO incrementar UltraInvoiceTotal no RegisterObligation?

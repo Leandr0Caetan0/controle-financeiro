@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { ExpenseEntry } from '../../types/api';
 import { brl, CATEGORY_COLORS, CHART_COLORS, TAG_PREFIXES, extractTagPrefix } from '../../lib/fmt';
+import { personLabel } from '../../lib/people';
 import { api } from '../../api/client';
 
 interface Props {
@@ -44,6 +45,8 @@ interface EditState {
   amount: string;
   tag: string;
   date: string;
+  /** Compra dividida: amount é o valor cheio e a edição vale para as duas metades. */
+  splitWithId?: string | null;
 }
 
 export function EntryList({ cycleId, entries, accentColor, onUpdated, byTag, tagFilter, onTagFilter, total, listTitle }: Props) {
@@ -51,8 +54,11 @@ export function EntryList({ cycleId, entries, accentColor, onUpdated, byTag, tag
   const [editing, setEditing] = useState<EditState | null>(null);
   const [saving, setSaving] = useState(false);
 
-  async function handleDelete(id: number) {
-    if (!confirm('Remover este lançamento?')) return;
+  async function handleDelete({ id, splitWithId }: ExpenseEntry) {
+    const msg = splitWithId
+      ? `Remover esta compra dividida? A metade de ${personLabel(splitWithId)} também sai de Valores a Receber.`
+      : 'Remover este lançamento?';
+    if (!confirm(msg)) return;
     setDeleting(id);
     try { await api.deleteEntry(cycleId, id); onUpdated(); }
     finally { setDeleting(null); }
@@ -62,9 +68,10 @@ export function EntryList({ cycleId, entries, accentColor, onUpdated, byTag, tag
     setEditing({
       id: e.id,
       description: e.description,
-      amount: e.amount.toFixed(2).replace('.', ','),
+      amount: (e.splitWithId ? e.splitTotal ?? e.amount : e.amount).toFixed(2).replace('.', ','),
       tag: e.tag ?? 'Outros',
       date: e.date,
+      splitWithId: e.splitWithId,
     });
   }
 
@@ -76,7 +83,7 @@ export function EntryList({ cycleId, entries, accentColor, onUpdated, byTag, tag
     try {
       await api.patchEntry(cycleId, editing.id, {
         description: editing.description,
-        amount,
+        ...(editing.splitWithId ? { splitTotal: amount } : { amount }),
         tag: editing.tag,
         date: editing.date,
       });
@@ -144,6 +151,9 @@ export function EntryList({ cycleId, entries, accentColor, onUpdated, byTag, tag
           >
             <div className="px-5 py-3 flex flex-col gap-2">
               <p className="text-xs text-violet-600 font-semibold uppercase tracking-wider">Editando lançamento</p>
+              {editing.splitWithId && (
+                <p className="text-xs text-slate-500">Dividido com {personLabel(editing.splitWithId)}: informe o valor cheio. A metade de cada um é recalculada.</p>
+              )}
               <div className="grid grid-cols-3 gap-2">
                 <input
                   value={editing.description}
@@ -208,7 +218,14 @@ export function EntryList({ cycleId, entries, accentColor, onUpdated, byTag, tag
                       {prefix && <span className="text-xs font-bold mr-1" style={{ color: tagColor }}>{prefix}</span>}
                       {prefix ? e.description.slice(prefix.length).trim() : e.description}
                     </p>
-                    <p className="text-xs text-slate-400">{e.date} · {e.tag}</p>
+                    <p className="text-xs text-slate-400">
+                      {e.date} · {e.tag}
+                      {e.splitWithId && (
+                        <span className="ml-1.5 px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 font-medium">
+                          pagando metade · ÷2 com {personLabel(e.splitWithId)}{e.splitTotal != null && ` · total ${brl(e.splitTotal)}`}
+                        </span>
+                      )}
+                    </p>
                   </div>
                 </div>
                 <div className="flex items-center gap-1 flex-shrink-0 ml-3">
@@ -226,7 +243,7 @@ export function EntryList({ cycleId, entries, accentColor, onUpdated, byTag, tag
                   </button>
                   {/* Excluir */}
                   <button
-                    onClick={() => { void handleDelete(e.id); }}
+                    onClick={() => { void handleDelete(e); }}
                     disabled={deleting === e.id}
                     className="opacity-0 group-hover:opacity-100 text-slate-300 hover:text-red-500 transition-all p-1 rounded"
                     title="Remover"

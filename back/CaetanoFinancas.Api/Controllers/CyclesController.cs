@@ -223,7 +223,43 @@ public class CyclesController : ControllerBase
         return Created($"/api/cycles/{id}/entries", entries);
     }
 
-    /// <summary>Edita parcialmente um lançamento (descrição, valor, data, tag...).</summary>
+    /// <summary>
+    /// Lança uma compra dividida ao meio com outra pessoa: cria a minha metade (gasto) e a
+    /// metade da pessoa (valor a receber). No NubankUltra a fatura sobe pelo valor cheio.
+    /// </summary>
+    [HttpPost("{id}/entries/split")]
+    public async Task<IActionResult> AddSplitEntry(string id, [FromBody] SplitEntryRequest req)
+    {
+        var cycle = await _db.MonthCycles.FindAsync(id);
+        if (cycle is null) return NotFound();
+        if (string.IsNullOrWhiteSpace(req.Description)) return BadRequest("Descrição obrigatória.");
+        if (req.Amount == 0m) return BadRequest("Valor obrigatório.");
+        if (!await _db.ThirdPartyPersons.AnyAsync(p => p.Id == req.SplitWithId))
+            return BadRequest($"Pessoa '{req.SplitWithId}' não encontrada.");
+
+        var (mine, theirs) = ExpenseSplitService.Build(
+            id, req.Description.Trim(), req.Amount, req.Date, req.Source, req.SplitWithId,
+            string.IsNullOrWhiteSpace(req.Tag) ? "Geral" : req.Tag,
+            req.InstallmentCurrent, req.InstallmentTotal);
+
+        _db.ExpenseEntries.AddRange(mine, theirs);
+        if (req.Source == ExpenseSource.NubankUltra)
+            cycle.UltraInvoiceTotal += req.Amount;
+
+        await _db.SaveChangesAsync();
+        return Created($"/api/cycles/{id}/entries", new
+        {
+            mineId = mine.Id, mineAmount = mine.Amount,
+            theirsId = theirs.Id, theirsAmount = theirs.Amount,
+            newUltraInvoiceTotal = cycle.UltraInvoiceTotal,
+        });
+    }
+
+    /// <summary>
+    /// Edita parcialmente um lançamento (descrição, valor, data, tag...). Em compra dividida,
+    /// use splitTotal (valor cheio): as duas metades e a fatura Ultra são recalculadas, e
+    /// descrição, data e tag valem para as duas.
+    /// </summary>
     [HttpPatch("{id}/entries/{entryId:int}")]
     public async Task<IActionResult> PatchEntry(string id, int entryId, [FromBody] PatchEntryRequest patch)
     {
@@ -231,6 +267,40 @@ public class CyclesController : ControllerBase
             .FirstOrDefaultAsync(e => e.Id == entryId && e.MonthCycleId == id);
 
         if (entry is null) return NotFound();
+
+        if (entry.SplitGroupId is not null)
+        {
+            if (patch.Amount is not null || patch.Source is not null || patch.OwnerId is not null ||
+                patch.SubtractFromUltra is not null || patch.InformationalOnly is not null)
+                return BadRequest("Compra dividida: altere o valor por splitTotal. Para mudar pessoa ou forma de pagamento, remova e lance de novo.");
+
+            var halves = await _db.ExpenseEntries
+                .Where(e => e.MonthCycleId == id && e.SplitGroupId == entry.SplitGroupId)
+                .ToListAsync();
+
+            if (patch.SplitTotal is not null)
+            {
+                var (mineAmount, theirsAmount) = ExpenseSplitService.Halves(patch.SplitTotal.Value);
+                if (entry.Source == ExpenseSource.NubankUltra)
+                {
+                    var cycle = await _db.MonthCycles.FindAsync(id);
+                    if (cycle is not null)
+                        cycle.UltraInvoiceTotal += patch.SplitTotal.Value - halves.Sum(h => h.Amount);
+                }
+                foreach (var h in halves)
+                {
+                    h.Amount = h.OwnerId is null ? mineAmount : theirsAmount;
+                    h.SplitTotal = patch.SplitTotal;
+                }
+            }
+
+            foreach (var h in halves)
+            {
+                if (patch.Description is not null) h.Description = patch.Description;
+                if (patch.Date is not null)        h.Date        = patch.Date.Value;
+                if (patch.Tag is not null)         h.Tag         = patch.Tag;
+            }
+        }
 
         if (patch.Description is not null)        entry.Description        = patch.Description;
         if (patch.Amount is not null)             entry.Amount             = patch.Amount.Value;
@@ -253,7 +323,10 @@ public class CyclesController : ControllerBase
         return Ok(entry);
     }
 
-    /// <summary>Remove um lançamento. Gastos pessoais NubankUltra decrementam UltraInvoiceTotal (simetria com o POST).</summary>
+    /// <summary>
+    /// Remove um lançamento. Gastos pessoais NubankUltra decrementam UltraInvoiceTotal (simetria com o POST).
+    /// Compra dividida: remove as duas metades e tira o valor cheio da fatura.
+    /// </summary>
     [HttpDelete("{id}/entries/{entryId:int}")]
     public async Task<IActionResult> DeleteEntry(string id, int entryId)
     {
@@ -261,6 +334,22 @@ public class CyclesController : ControllerBase
             .FirstOrDefaultAsync(e => e.Id == entryId && e.MonthCycleId == id);
 
         if (entry is null) return NotFound();
+
+        if (entry.SplitGroupId is not null)
+        {
+            var halves = await _db.ExpenseEntries
+                .Where(e => e.MonthCycleId == id && e.SplitGroupId == entry.SplitGroupId)
+                .ToListAsync();
+            if (entry.Source == ExpenseSource.NubankUltra)
+            {
+                var splitCycle = await _db.MonthCycles.FindAsync(id);
+                if (splitCycle is not null)
+                    splitCycle.UltraInvoiceTotal = Math.Max(0m, splitCycle.UltraInvoiceTotal - halves.Sum(h => h.Amount));
+            }
+            _db.ExpenseEntries.RemoveRange(halves);
+            await _db.SaveChangesAsync();
+            return NoContent();
+        }
 
         // Se era gasto pessoal no Nubank Ultra, reverte da fatura
         if (entry.Source == ExpenseSource.NubankUltra &&

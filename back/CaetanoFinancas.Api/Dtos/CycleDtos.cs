@@ -45,7 +45,20 @@ public sealed record PatchEntryRequest(
     bool? CriticalAlert,
     bool? IsRecurring = null,
     bool? Received = null,
-    bool? ClearSubTag = null
+    bool? ClearSubTag = null,
+    decimal? SplitTotal = null
+);
+
+/// <summary>Compra dividida ao meio. Amount é o valor CHEIO (ou o valor cheio da parcela).</summary>
+public sealed record SplitEntryRequest(
+    string Description,
+    decimal Amount,
+    DateOnly Date,
+    ExpenseSource Source,
+    string SplitWithId,
+    string? Tag,
+    int? InstallmentCurrent,
+    int? InstallmentTotal
 );
 
 public sealed record PatchCycleRequest(

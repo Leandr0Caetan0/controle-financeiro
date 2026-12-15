@@ -57,6 +57,15 @@ public sealed class ExpenseEntry
     /// <summary>Valor a receber de terceiro já foi recebido (aba Valores a Receber).</summary>
     public bool Received { get; set; }
 
+    /// <summary>Liga as duas metades de uma compra dividida. Null = compra não dividida.</summary>
+    public string? SplitGroupId { get; set; }
+
+    /// <summary>Valor cheio da compra dividida (Amount é só a metade).</summary>
+    public decimal? SplitTotal { get; set; }
+
+    /// <summary>Na minha metade: id da pessoa que paga a outra metade.</summary>
+    public string? SplitWithId { get; set; }
+
     // FK
     public string MonthCycleId { get; set; } = default!;
     public MonthCycle MonthCycle { get; set; } = default!;

@@ -3,22 +3,12 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
 import type { ExpenseEntry } from '../../types/api';
 import { brl, CHART_COLORS } from '../../lib/fmt';
+import { PERSON_CFG } from '../../lib/people';
 import { api } from '../../api/client';
 import { tooltipStyle, tooltipLabelStyle, tooltipItemStyle, fmtBrl } from './chartUtils';
 import { CheckToggle } from './CheckToggle';
 
 interface Props { cycleId: string; entries: ExpenseEntry[]; onUpdated: () => void }
-
-const PERSON_CFG: Record<string, { label: string; color: string; emoji: string }> = {
-  xus:     { label: 'Xus',          color: '#7C3AED', emoji: '👩' },
-  jaum:    { label: 'Jaum',         color: '#0891B2', emoji: '👨' },
-  sogra:   { label: 'Sogra/Claudia',color: '#D97706', emoji: '👩‍🦳' },
-  tia:     { label: 'Tia/Gui',      color: '#059669', emoji: '👩‍🦱' },
-  geovane: { label: 'Geovane',      color: '#DB2777', emoji: '👦' },
-  elvis:   { label: 'Elvis',        color: '#8B5CF6', emoji: '🎸' },
-  julio:   { label: 'Júlio',        color: '#10B981', emoji: '🧔' },
-  julia:   { label: 'Julia (U)',    color: '#2563EB', emoji: '👧' },
-};
 
 /** Entra na fatura Nubank como gasto de terceiro (aparece destacado em roxo, como na planilha). */
 const isNubankThirdParty = (e: ExpenseEntry) => e.source === 'NubankUltra' && e.subtractFromUltra && !e.informationalOnly;
@@ -155,6 +145,7 @@ export function TabValoresReceber({ cycleId, entries, onUpdated }: Props) {
                       <p className="text-xs text-slate-400">
                         {e.tag}
                         {isNubankThirdParty(e) && ' · na fatura Nubank'}
+                        {e.splitTotal != null && ` · metade de ${brl(e.splitTotal)}`}
                         {e.isRecurring && ' · mensal'}
                         {e.dueDay ? ` · dia ${e.dueDay}` : ''}
                       </p>

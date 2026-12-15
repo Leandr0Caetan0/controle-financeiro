@@ -114,6 +114,7 @@ ExpenseEntry
   OwnerId != null  : e valor a receber (aba Valores a Receber)
   IsRecurring      : copiado todo mes (Netflix Xus, CFT Jaum, WellHub Sogra...)
   Received         : valor a receber ja recebido
+  SplitGroupId / SplitTotal / SplitWithId : compra dividida ao meio (ver Lancamentos)
 
 IncomeItem
   Recurrence       : Mensal (copiada no proximo mes) | Pontual (ferias, 13o, PPR...)
@@ -158,6 +159,7 @@ GET    /api/cycles
 GET    /api/cycles/{id}
 PUT    /api/cycles/{id}
 POST   /api/cycles/{id}/entries
+POST   /api/cycles/{id}/entries/split    <- compra dividida ao meio (amount = valor cheio)
 PATCH  /api/cycles/{id}/entries/{n}
 DELETE /api/cycles/{id}/entries/{n}
 PATCH  /api/cycles/{id}                      (flags: faturas pagas, reserva, fatura)
@@ -205,6 +207,15 @@ Data da compra (nem sempre e o dia do lancamento):
 Tags: Mercado (verde, igual ao prefixo [MCD]), Alimentacao, Farmacia, Higiene, Bebe, Transporte,
   Carro, Moto, Casa, Entretenimento, Beleza, Vestuario, Investimento, Parcela, Repasse, Estorno,
   Emprestimo, Saude, Compras, Streaming, Telefonia, Outros (+ tag livre)
+
+Compra dividida ao meio (Guiado, pessoa "Eu" > "Dividir ao meio com alguem"; ExpenseSplitService):
+  Digita o valor CHEIO. Gera 2 lancamentos ligados por SplitGroupId:
+    minha metade   : OwnerId null, SplitWithId = pessoa; aparece na lista com "pagando metade"
+    metade da pessoa: OwnerId = pessoa, em Valores a Receber; nao pesa no Saldo Livre
+                     (Ultra -> SubtractFromUltra; outras fontes -> InformationalOnly)
+  Centavo impar fica comigo. No Ultra a fatura sobe pelo valor cheio.
+  Editar (splitTotal = valor cheio) ou remover vale para as duas metades e ajusta a fatura.
+  Parceladas: as duas metades sao copiadas no proximo mes.
 
 Mensalidade do Nubank Ultra: lancamento comum (nao e assinatura -- so cobra em alguns meses,
   depende do gasto). Ao lancar, a fatura sobe sozinha: se ja estava digitada com ela, corrigir.
@@ -272,6 +283,7 @@ Vercel apos deploy:
   [x] Proximo mes refeito + aba Contas + recebidos + Receitas editaveis
   [x] Valores a Receber: cards colapsaveis, quitados no fim, Geovane linha a linha
   [x] Data da compra nos lancamentos (Guiado + Rapido)
+  [x] Compra dividida ao meio com outra pessoa (Guiado)
   [x] Tag Mercado; graficos de categoria com todos os rotulos
   [x] Contas e assinaturas ordenadas por dia
   [x] Arquivos .db fora do git

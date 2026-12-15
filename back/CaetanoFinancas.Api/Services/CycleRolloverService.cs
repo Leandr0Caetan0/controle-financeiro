@@ -139,6 +139,9 @@ public sealed class CycleRolloverService
                 CriticalAlert = entry.CriticalAlert,
                 IsRecurring = entry.IsRecurring,
                 Received = false,
+                SplitGroupId = entry.SplitGroupId, // as duas metades são copiadas juntas
+                SplitTotal = entry.SplitTotal,
+                SplitWithId = entry.SplitWithId,
                 MonthCycleId = nextId,
             };
             next.ExpenseEntries.Add(clone);

@@ -72,6 +72,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.Property(x => x.Amount).HasColumnType("TEXT");
             e.Property(x => x.Source).HasConversion<string>();
             e.Property(x => x.SubTag).HasConversion<string>();
+            e.Property(x => x.SplitTotal).HasColumnType("TEXT");
             e.Property(x => x.Tag).IsRequired().HasMaxLength(80);
             e.HasOne(x => x.MonthCycle)
              .WithMany(x => x.ExpenseEntries)

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import type { ExpenseEntry } from '../types/api';
+import type { ExpenseEntry, SplitEntryRequest } from '../types/api';
 import { parseCommand, parsedToEntry, type ParsedCommand } from '../lib/parser';
 import { brl, SOURCE_COLORS, SOURCE_LABELS, SUBTAG_COLORS, fmtDateBR, localISODate } from '../lib/fmt';
 import { api } from '../api/client';
@@ -15,11 +15,14 @@ export function AddEntryModal({ cycleId, onClose, onSaved }: Props) {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  async function saveEntries(entries: Partial<ExpenseEntry>[]) {
+  const saveEntries = (entries: Partial<ExpenseEntry>[]) => save(() => api.addEntries(cycleId, entries));
+  const saveSplit = (req: SplitEntryRequest) => save(() => api.addSplitEntry(cycleId, req));
+
+  async function save(send: () => Promise<unknown>) {
     setSaving(true);
     setSaveError(null);
     try {
-      await api.addEntries(cycleId, entries);
+      await send();
       onSaved();
       onClose();
     } catch (err: unknown) {
@@ -64,7 +67,7 @@ export function AddEntryModal({ cycleId, onClose, onSaved }: Props) {
           {saveError && (
             <div className="mb-3 bg-red-50 border border-red-200 rounded-lg px-3 py-2 text-red-700 text-sm">{saveError}</div>
           )}
-          {mode === 'guiado' && <ModoGuiado cycleId={cycleId} saving={saving} onSave={saveEntries} />}
+          {mode === 'guiado' && <ModoGuiado cycleId={cycleId} saving={saving} onSave={saveEntries} onSaveSplit={saveSplit} />}
           {mode === 'rapido' && <ModoRapido cycleId={cycleId} saving={saving} onSave={saveEntries} />}
           {mode === 'lote'   && <ModoLote   cycleId={cycleId} saving={saving} onSave={saveEntries} />}
         </div>

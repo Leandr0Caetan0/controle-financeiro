@@ -67,6 +67,12 @@ export interface ExpenseEntry {
   isRecurring?: boolean;
   /** Valor a receber já recebido. */
   received?: boolean;
+  /** Compra dividida ao meio: liga a minha metade à da outra pessoa. */
+  splitGroupId?: string | null;
+  /** Valor cheio da compra dividida (amount é só a metade). */
+  splitTotal?: number | null;
+  /** Na minha metade: quem paga a outra. */
+  splitWithId?: string | null;
   monthCycleId: string;
 }
 
@@ -136,7 +142,21 @@ export interface UpdateCycleRequest {
   obligations?: FixedObligation[] | null;
 }
 
+/** Compra dividida ao meio. amount = valor cheio. */
+export interface SplitEntryRequest {
+  description: string;
+  amount: number;
+  date: string;
+  source: ExpenseSource;
+  splitWithId: string;
+  tag?: string;
+  installmentCurrent?: number;
+  installmentTotal?: number;
+}
+
 export interface PatchEntryRequest {
+  /** Só em compra dividida: novo valor cheio. */
+  splitTotal?: number;
   description?: string;
   amount?: number;
   date?: string;

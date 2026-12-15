@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import type { ExpenseEntry, ExpenseSource, SubTag } from '../types/api';
-import { SOURCE_COLORS, CATEGORY_COLORS, localISODate, daysAgoISO, fmtDateBR } from '../lib/fmt';
+import type { ExpenseEntry, ExpenseSource, SplitEntryRequest, SubTag } from '../types/api';
+import { SOURCE_COLORS, CATEGORY_COLORS, brl, localISODate, daysAgoISO, fmtDateBR } from '../lib/fmt';
+import { PERSON_CFG, personLabel, splitHalves } from '../lib/people';
 
 const SOURCES: { key: ExpenseSource; short: string }[] = [
   { key: 'NubankUltra',  short: 'Ultra'  },
@@ -40,9 +41,10 @@ interface Props {
   cycleId: string;
   saving: boolean;
   onSave: (entries: Partial<ExpenseEntry>[]) => void;
+  onSaveSplit: (req: SplitEntryRequest) => void;
 }
 
-export function ModoGuiado({ cycleId, saving, onSave }: Props) {
+export function ModoGuiado({ cycleId, saving, onSave, onSaveSplit }: Props) {
   const [description, setDescription] = useState('');
   const [amountStr, setAmountStr] = useState('');
   const [source, setSource] = useState<ExpenseSource>('NubankUltra');
@@ -56,12 +58,15 @@ export function ModoGuiado({ cycleId, saving, onSave }: Props) {
   const [informationalOnly, setInformationalOnly] = useState(false);
   const [installStr, setInstallStr] = useState('');
   const [date, setDate] = useState(localISODate()); // data da compra (padrão: hoje)
+  const [splitting, setSplitting] = useState(false); // compra minha, dividida ao meio com alguém
+  const [splitWithId, setSplitWithId] = useState<string | null>(null);
 
   function selectPerson(id: string, defaultTag: SubTag | null) {
     setOwnerId(id);
     setSubTag(defaultTag);
     setSubtractFromUltra(id !== 'eu' && source === 'NubankUltra');
     if (id !== 'xus') setXusSubPerson('proprio');
+    if (id !== 'eu') { setSplitting(false); setSplitWithId(null); }
   }
 
   function handleSelectTag(t: string) {
@@ -81,6 +86,20 @@ export function ModoGuiado({ cycleId, saving, onSave }: Props) {
     const amount = parseFloat(amountStr.replace(',', '.'));
     if (isNaN(amount) || !description.trim() || !date) return;
     const im = installStr.match(/^(\d+)\/(\d+)$/);
+    if (splitting) {
+      if (!splitWithId) return;
+      onSaveSplit({
+        description: description.trim(),
+        amount, // valor cheio: o backend divide e atualiza a fatura
+        date,
+        source,
+        splitWithId,
+        tag: effectiveTag,
+        installmentCurrent: im ? parseInt(im[1]) : undefined,
+        installmentTotal: im ? parseInt(im[2]) : undefined,
+      });
+      return;
+    }
     onSave([{
       description: description.trim(),
       amount,
@@ -100,6 +119,8 @@ export function ModoGuiado({ cycleId, saving, onSave }: Props) {
 
   const isThirdParty = ownerId !== 'eu';
   const selectedPerson = PEOPLE.find(p => p.id === ownerId);
+  const typedAmount = parseFloat(amountStr.replace(',', '.'));
+  const halves = splitting && !isNaN(typedAmount) ? splitHalves(typedAmount) : null;
 
   return (
     <div className="flex flex-col gap-4">
@@ -161,6 +182,34 @@ export function ModoGuiado({ cycleId, saving, onSave }: Props) {
         )}
       </div>
 
+      {/* Dividir ao meio (só em compra minha) */}
+      {!isThirdParty && (
+        <div>
+          <Toggle
+            value={splitting}
+            onChange={v => { setSplitting(v); setSplitWithId(null); setInformationalOnly(false); }}
+            label="Dividir ao meio com alguém"
+            activeClass="bg-sky-50 border-sky-400 text-sky-700"
+          />
+          {splitting && (
+            <div className="mt-2">
+              <label className="block text-xs text-slate-400 mb-1">Quem paga a outra metade?</label>
+              <div className="flex flex-wrap gap-1.5">
+                {Object.entries(PERSON_CFG).map(([id, p]) => (
+                  <button key={id} onClick={() => setSplitWithId(id)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${
+                      splitWithId === id
+                        ? 'bg-sky-100 border-sky-400 text-sky-700'
+                        : 'bg-slate-50 border-slate-200 text-slate-500 hover:border-slate-400'
+                    }`}
+                  >{p.emoji} {p.label}</button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Descrição + Valor */}
       <div className="grid grid-cols-3 gap-3">
         <div className="col-span-2">
@@ -171,7 +220,7 @@ export function ModoGuiado({ cycleId, saving, onSave }: Props) {
           />
         </div>
         <div>
-          <label className="block text-xs text-slate-500 mb-1 uppercase tracking-wider font-medium">Valor (R$)</label>
+          <label className="block text-xs text-slate-500 mb-1 uppercase tracking-wider font-medium">{splitting ? 'Valor cheio (R$)' : 'Valor (R$)'}</label>
           <input value={amountStr} onChange={e => setAmountStr(e.target.value)}
             placeholder="-50 ou 34,90"
             className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-800 placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-violet-400 focus:border-violet-400 mono text-sm"
@@ -268,12 +317,14 @@ export function ModoGuiado({ cycleId, saving, onSave }: Props) {
             activeClass="bg-violet-50 border-violet-400 text-violet-700"
           />
         )}
-        <Toggle
-          value={informationalOnly}
-          onChange={setInformationalOnly}
-          label="Apenas Informativo"
-          activeClass="bg-slate-100 border-slate-400 text-slate-700"
-        />
+        {!splitting && (
+          <Toggle
+            value={informationalOnly}
+            onChange={setInformationalOnly}
+            label="Apenas Informativo"
+            activeClass="bg-slate-100 border-slate-400 text-slate-700"
+          />
+        )}
       </div>
 
       {/* Preview rápido */}
@@ -300,7 +351,15 @@ export function ModoGuiado({ cycleId, saving, onSave }: Props) {
         </div>
       )}
 
-      <button onClick={handleSave} disabled={saving || !description.trim() || !amountStr || !date}
+      {/* Como a compra dividida vai ser lançada */}
+      {halves && splitWithId && (
+        <div className="bg-sky-50 border border-sky-200 rounded-lg px-3 py-2 text-xs text-sky-800 flex flex-col gap-0.5">
+          <span>Você paga <b className="mono">{brl(halves.mine)}</b> · {personLabel(splitWithId)} te deve <b className="mono">{brl(halves.theirs)}</b></span>
+          {source === 'NubankUltra' && <span className="text-sky-600">A fatura do Ultra sobe pelo valor cheio: <span className="mono">{brl(typedAmount)}</span></span>}
+        </div>
+      )}
+
+      <button onClick={handleSave} disabled={saving || !description.trim() || !amountStr || !date || (splitting && !splitWithId)}
         className="w-full bg-violet-600 hover:bg-violet-500 disabled:opacity-40 text-white font-medium rounded-lg py-2.5 transition-colors text-sm"
       >{saving ? 'Salvando…' : '📋 Salvar Lançamento'}</button>
     </div>

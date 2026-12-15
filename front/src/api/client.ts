@@ -4,6 +4,7 @@ import type {
   UpdateCycleRequest,
   ExpenseEntry,
   PatchEntryRequest,
+  SplitEntryRequest,
   PatchCycleRequest,
   IncomeItem,
   NewIncome,
@@ -56,6 +57,12 @@ export const api = {
     request<ExpenseEntry[]>(`/cycles/${cycleId}/entries`, {
       method: 'POST',
       body: JSON.stringify(entries),
+    }),
+
+  addSplitEntry: (cycleId: string, req: SplitEntryRequest): Promise<unknown> =>
+    request<unknown>(`/cycles/${cycleId}/entries/split`, {
+      method: 'POST',
+      body: JSON.stringify(req),
     }),
 
   patchEntry: (cycleId: string, entryId: number, patch: PatchEntryRequest): Promise<ExpenseEntry> =>
