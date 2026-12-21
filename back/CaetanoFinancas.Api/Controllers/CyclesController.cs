@@ -197,7 +197,15 @@ public class CyclesController : ControllerBase
 
     // ── Lançamentos ──────────────────────────────────────────────────────────
 
-    /// <summary>Adiciona um ou vários lançamentos. Gastos pessoais NubankUltra incrementam UltraInvoiceTotal automaticamente.</summary>
+    /// <summary>
+    /// Tudo que passa no cartão Ultra está na fatura real: meus gastos e os de terceiros
+    /// (SubtractFromUltra). Só informativos ficam de fora. A Prova Real depois desconta os
+    /// de terceiros, então o lançamento mexe na fatura e a conferência continua fechando.
+    /// </summary>
+    private static decimal InUltraInvoice(ExpenseEntry e) =>
+        e.Source == ExpenseSource.NubankUltra && !e.InformationalOnly ? e.Amount : 0m;
+
+    /// <summary>Adiciona um ou vários lançamentos. Tudo que passa no Ultra (meu ou de terceiro) soma em UltraInvoiceTotal.</summary>
     [HttpPost("{id}/entries")]
     public async Task<IActionResult> AddEntries(string id, [FromBody] List<ExpenseEntry> entries)
     {
@@ -210,13 +218,8 @@ public class CyclesController : ControllerBase
             entry.MonthCycleId = id;
             _db.ExpenseEntries.Add(entry);
 
-            // Lançamento pessoal no Nubank Ultra → atualiza fatura automaticamente
-            if (entry.Source == ExpenseSource.NubankUltra &&
-                !entry.SubtractFromUltra &&
-                !entry.InformationalOnly)
-            {
-                cycle.UltraInvoiceTotal += entry.Amount;
-            }
+            // Passou no Nubank Ultra (meu ou de terceiro) → está na fatura
+            cycle.UltraInvoiceTotal += InUltraInvoice(entry);
         }
 
         await _db.SaveChangesAsync();
@@ -256,7 +259,8 @@ public class CyclesController : ControllerBase
     }
 
     /// <summary>
-    /// Edita parcialmente um lançamento (descrição, valor, data, tag...). Em compra dividida,
+    /// Edita parcialmente um lançamento (descrição, valor, data, tag...). Mudança de valor no
+    /// Ultra ajusta UltraInvoiceTotal pela diferença. Em compra dividida,
     /// use splitTotal (valor cheio): as duas metades e a fatura Ultra são recalculadas, e
     /// descrição, data e tag valem para as duas.
     /// </summary>
@@ -302,6 +306,8 @@ public class CyclesController : ControllerBase
             }
         }
 
+        var invoiceBefore = InUltraInvoice(entry);
+
         if (patch.Description is not null)        entry.Description        = patch.Description;
         if (patch.Amount is not null)             entry.Amount             = patch.Amount.Value;
         if (patch.Date is not null)               entry.Date               = patch.Date.Value;
@@ -320,12 +326,20 @@ public class CyclesController : ControllerBase
         if (patch.Received is not null)           entry.Received           = patch.Received.Value;
         if (patch.Paid is not null)               entry.Paid               = patch.Paid.Value;
 
+        // Mudou valor, cartão ou "informativo" → a fatura acompanha (compra dividida já ajustou acima)
+        var invoiceDelta = entry.SplitGroupId is null ? InUltraInvoice(entry) - invoiceBefore : 0m;
+        if (invoiceDelta != 0m)
+        {
+            var cycle = await _db.MonthCycles.FindAsync(id);
+            if (cycle is not null) cycle.UltraInvoiceTotal += invoiceDelta;
+        }
+
         await _db.SaveChangesAsync();
         return Ok(entry);
     }
 
     /// <summary>
-    /// Remove um lançamento. Gastos pessoais NubankUltra decrementam UltraInvoiceTotal (simetria com o POST).
+    /// Remove um lançamento. O que passava no Ultra (meu ou de terceiro) sai de UltraInvoiceTotal (simetria com o POST).
     /// Compra dividida: remove as duas metades e tira o valor cheio da fatura.
     /// </summary>
     [HttpDelete("{id}/entries/{entryId:int}")]
@@ -352,10 +366,8 @@ public class CyclesController : ControllerBase
             return NoContent();
         }
 
-        // Se era gasto pessoal no Nubank Ultra, reverte da fatura
-        if (entry.Source == ExpenseSource.NubankUltra &&
-            !entry.SubtractFromUltra &&
-            !entry.InformationalOnly)
+        // Passava no Nubank Ultra (meu ou de terceiro) → sai da fatura
+        if (InUltraInvoice(entry) != 0m)
         {
             var cycle = await _db.MonthCycles.FindAsync(id);
             if (cycle is not null)

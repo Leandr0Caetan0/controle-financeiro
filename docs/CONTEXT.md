@@ -228,6 +228,12 @@ Compra dividida ao meio (Guiado, pessoa "Eu" > "Dividir ao meio com alguem"; Exp
   Editar (splitTotal = valor cheio) ou remover vale para as duas metades e ajusta a fatura.
   Parceladas: as duas metades sao copiadas no proximo mes.
 
+Fatura Ultra automatica: TUDO que passa no Ultra soma em UltraInvoiceTotal -- meus gastos E os de
+  terceiros (SubtractFromUltra, "Abater da Fatura Ultra"). So informativos ficam fora. Editar o
+  valor ajusta pela diferenca; remover tira. A Prova Real desconta os de terceiros.
+Sub-tag (Guiado): so na Xus, pelo "Pagando por quem?" (Dela propria = sem tag, Julio = [J],
+  Claudia = [C], Biel = sem tag). Outras pessoas nunca tem sub-tag.
+
 Mensalidade do Nubank Ultra: lancamento comum (nao e assinatura -- so cobra em alguns meses,
   depende do gasto). Ao lancar, a fatura sobe sozinha: se ja estava digitada com ela, corrigir.
 

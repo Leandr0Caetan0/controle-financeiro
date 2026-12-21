@@ -295,6 +295,12 @@ IsContract para o aluguel (09/12 avanca e nao some), fatura nasce com os parcela
   Valores a Receber mostra "parcela 1/6".
 - Compras parceladas minhas sairam das listas de gastos e foram para a aba Contas (dentro da fatura
   do cartao, ou linha com check em Piques/Boleto). Nova coluna ExpenseEntries.Paid.
+- Corrigidos os 2 achados da Sessao 6: compra de terceiro no Ultra agora soma na fatura (antes a
+  Prova Real descontava algo que nunca entrou: "Presente Amigo Daltonico" da Xus deu -76,43), e
+  editar o valor de um lancamento do Ultra ajusta a fatura pela diferenca.
+- Bug: Guiado gravava [J] em toda compra da Leticia (mesmo "Dela propria") e [C] em Sogra/Tia;
+  Lote gravava [J] em Jaum e [U] em Sogra. Agora sub-tag so vem do "Pagando por quem?" da Xus.
+  Lancamento 166 corrigido (sem [J]) e fatura de Jan +76,43 via API.
 - Bug corrigido: "1.200,50" era lido como 1,20 no Guiado e na edicao (agora parseMoney).
 
 ---

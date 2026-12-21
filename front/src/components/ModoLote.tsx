@@ -5,10 +5,10 @@ import { brl, SOURCE_COLORS, SUBTAG_COLORS } from '../lib/fmt';
 
 const PEOPLE: { id: string; label: string; tag: SubTag | null }[] = [
   { id: 'eu',    label: 'Eu',      tag: null },
-  { id: 'xus',   label: 'Xus',     tag: 'J'  },
-  { id: 'jaum',  label: 'Jaum',    tag: 'J'  },
-  { id: 'sogra', label: 'Sogra',   tag: 'U'  },
-  { id: 'tia',   label: 'Tia/Gui', tag: 'C'  },
+  { id: 'xus',   label: 'Xus',     tag: null  },
+  { id: 'jaum',  label: 'Jaum',    tag: null  },
+  { id: 'sogra', label: 'Sogra',   tag: null  },
+  { id: 'tia',   label: 'Tia/Gui', tag: null  },
 ];
 
 interface RowState {

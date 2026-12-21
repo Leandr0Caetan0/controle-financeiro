@@ -10,19 +10,20 @@ const SOURCES: { key: ExpenseSource; short: string }[] = [
   { key: 'BoletoOutros', short: 'Boleto' },
 ];
 
-const PEOPLE: { id: string; label: string; tag: SubTag | null; hasSubPeople?: boolean }[] = [
-  { id: 'eu',    label: 'Eu',       tag: null                       },
-  { id: 'xus',   label: 'Leticia',  tag: 'J', hasSubPeople: true   },
-  { id: 'jaum',  label: 'Jaum',     tag: null                       },
-  { id: 'sogra', label: 'Sogra',    tag: 'C'                        },
-  { id: 'tia',   label: 'Tia/Gui',  tag: 'C'                        },
+const PEOPLE: { id: string; label: string; hasSubPeople?: boolean }[] = [
+  { id: 'eu',    label: 'Eu',       },
+  { id: 'xus',   label: 'Leticia',  hasSubPeople: true   },
+  { id: 'jaum',  label: 'Jaum',     },
+  { id: 'sogra', label: 'Sogra',    },
+  { id: 'tia',   label: 'Tia/Gui',  },
 ];
 
-const XUS_SUB_PEOPLE: { id: string; label: string }[] = [
-  { id: 'proprio', label: 'Dela própria' },
-  { id: 'julio',   label: 'Julio'        },
-  { id: 'claudia', label: 'Claudia'      },
-  { id: 'biel',    label: 'Biel'         },
+// Sub-tag só existe na Xus: diz para quem ela estava pagando ([J] Julio, [C] Claudia).
+const XUS_SUB_PEOPLE: { id: string; label: string; tag: SubTag | null }[] = [
+  { id: 'proprio', label: 'Dela própria', tag: null },
+  { id: 'julio',   label: 'Julio',        tag: 'J'  },
+  { id: 'claudia', label: 'Claudia',      tag: 'C'  },
+  { id: 'biel',    label: 'Biel',         tag: null },
 ];
 
 // Tags predefinidas agrupadas por categoria
@@ -49,7 +50,6 @@ export function ModoGuiado({ cycleId, saving, onSave, onSaveSplit }: Props) {
   const [amountStr, setAmountStr] = useState('');
   const [source, setSource] = useState<ExpenseSource>('NubankUltra');
   const [ownerId, setOwnerId] = useState('eu');
-  const [subTag, setSubTag] = useState<SubTag | null>(null);
   const [xusSubPerson, setXusSubPerson] = useState('proprio');
   const [tag, setTag] = useState('Alimentação');
   const [customTag, setCustomTag] = useState('');
@@ -62,9 +62,8 @@ export function ModoGuiado({ cycleId, saving, onSave, onSaveSplit }: Props) {
   const [splitting, setSplitting] = useState(false); // compra minha, dividida ao meio com alguém
   const [splitWithId, setSplitWithId] = useState<string | null>(null);
 
-  function selectPerson(id: string, defaultTag: SubTag | null) {
+  function selectPerson(id: string) {
     setOwnerId(id);
-    setSubTag(defaultTag);
     setSubtractFromUltra(id !== 'eu' && source === 'NubankUltra');
     if (id !== 'xus') setXusSubPerson('proprio');
     if (id !== 'eu') { setSplitting(false); setSplitWithId(null); }
@@ -125,6 +124,7 @@ export function ModoGuiado({ cycleId, saving, onSave, onSaveSplit }: Props) {
   }
 
   const isThirdParty = ownerId !== 'eu';
+  const subTag = ownerId === 'xus' ? XUS_SUB_PEOPLE.find(sp => sp.id === xusSubPerson)?.tag ?? null : null;
   const selectedPerson = PEOPLE.find(p => p.id === ownerId);
   const halves = splitting && amount !== null ? splitHalves(amount) : null;
 
@@ -138,7 +138,7 @@ export function ModoGuiado({ cycleId, saving, onSave, onSaveSplit }: Props) {
             const sc = SOURCE_COLORS[s.key];
             const active = source === s.key;
             return (
-              <button key={s.key} onClick={() => setSource(s.key)}
+              <button key={s.key} onClick={() => { setSource(s.key); setSubtractFromUltra(ownerId !== 'eu' && s.key === 'NubankUltra'); }}
                 className={`py-2 rounded-lg text-xs font-medium border transition-colors ${
                   active
                     ? `${sc.bg} ${sc.text} ${sc.border}`
@@ -157,7 +157,7 @@ export function ModoGuiado({ cycleId, saving, onSave, onSaveSplit }: Props) {
           {PEOPLE.map(p => {
             const active = ownerId === p.id;
             return (
-              <button key={p.id} onClick={() => selectPerson(p.id, p.tag)}
+              <button key={p.id} onClick={() => selectPerson(p.id)}
                 className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors ${
                   active
                     ? 'bg-violet-50 border-violet-400 text-violet-700'

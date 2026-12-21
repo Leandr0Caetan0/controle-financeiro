@@ -21,6 +21,8 @@ const XUS_SUB_COLORS: Record<string, string> = {
 
 // Detecta por quem foi o gasto da Xus (baseado na descrição)
 function getXusSubPerson(e: ExpenseEntry): string {
+  if (e.subTag === 'J') return 'julio';
+  if (e.subTag === 'C') return 'claudia';
   const d = e.description.toLowerCase();
   if (d.includes('[j]') || d.includes('julio')) return 'julio';
   if (d.includes('claudia') || d.includes('[c]')) return 'claudia';
@@ -187,7 +189,14 @@ export function TabXus({ entries }: Props) {
                     <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: color }} />
                     <div className="min-w-0">
                       <p className="text-sm text-slate-700 truncate">{e.description}</p>
-                      <p className="text-xs text-slate-400">{e.date} · {e.tag}</p>
+                      <p className="text-xs text-slate-400">
+                    {e.date} · {e.tag}
+                    {e.splitTotal != null && (
+                      <span className="ml-1.5 px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 font-medium">
+                        pagando metade · ÷2 comigo · {e.installmentTotal ? 'parcela cheia' : 'total'} {brl(e.splitTotal)}
+                      </span>
+                    )}
+                  </p>
                     </div>
                   </div>
                   <span className="mono text-sm text-emerald-600 font-medium flex-shrink-0 ml-3">{brl(e.amount)}</span>
@@ -210,7 +219,14 @@ export function TabXus({ entries }: Props) {
               <div key={e.id} className="flex items-center justify-between px-5 py-2.5 hover:bg-slate-50 transition-colors">
                 <div>
                   <p className="text-sm text-slate-700">{e.description}</p>
-                  <p className="text-xs text-slate-400">{e.date} · {e.tag}</p>
+                  <p className="text-xs text-slate-400">
+                    {e.date} · {e.tag}
+                    {e.splitTotal != null && (
+                      <span className="ml-1.5 px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 font-medium">
+                        pagando metade · ÷2 comigo · {e.installmentTotal ? 'parcela cheia' : 'total'} {brl(e.splitTotal)}
+                      </span>
+                    )}
+                  </p>
                 </div>
                 <span className="mono text-sm font-medium" style={{ color: XUS_SUB_COLORS.julio }}>{brl(e.amount)}</span>
               </div>
