@@ -3,7 +3,6 @@ import { AnimatePresence, motion } from 'framer-motion';
 import type { CycleSummaryDto, CycleDetailDto } from './types/api';
 import { api } from './api/client';
 import { AddEntryModal } from './components/AddEntryModal';
-import { CsvImportModal } from './components/CsvImportModal';
 import { TabResumo } from './components/tabs/TabResumo';
 import { TabReceitas } from './components/tabs/TabReceitas';
 import { TabValoresReceber } from './components/tabs/TabValoresReceber';
@@ -34,7 +33,6 @@ export default function App() {
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
-  const [showCsvModal, setShowCsvModal] = useState(false);
   const [activeTab, setActiveTab] = useState<Tab>('resumo');
 
   useEffect(() => {
@@ -155,14 +153,6 @@ export default function App() {
               + Lançamento
             </button>
             <button
-              onClick={() => setShowCsvModal(true)}
-              disabled={!selectedId}
-              style={{ background: 'var(--bg-card2)', border: '1px solid var(--border)' }}
-              className="text-slate-500 hover:text-slate-700 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-40"
-            >
-              📥 CSV
-            </button>
-            <button
               onClick={() => { void handleCreateNext(); }}
               disabled={!selectedId}
               style={{ background: 'var(--bg-card2)', border: '1px solid var(--border)' }}
@@ -193,13 +183,6 @@ export default function App() {
       </header>
 
       {/* Modals */}
-      {showCsvModal && cycle && (
-        <CsvImportModal
-          cycleId={cycle.id}
-          onClose={() => setShowCsvModal(false)}
-          onImported={() => { setShowCsvModal(false); refresh(); }}
-        />
-      )}
       {showAddModal && cycle && (
         <AddEntryModal
           cycleId={cycle.id}

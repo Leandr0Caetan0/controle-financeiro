@@ -45,7 +45,7 @@ interface Props {
   onSaveSplit: (req: SplitEntryRequest) => void;
 }
 
-export function ModoGuiado({ cycleId, saving, onSave, onSaveSplit }: Props) {
+export function EntryForm({ cycleId, saving, onSave, onSaveSplit }: Props) {
   const [description, setDescription] = useState('');
   const [amountStr, setAmountStr] = useState('');
   const [source, setSource] = useState<ExpenseSource>('NubankUltra');
@@ -385,7 +385,7 @@ export function ModoGuiado({ cycleId, saving, onSave, onSaveSplit }: Props) {
 
       <button onClick={handleSave} disabled={saving || !description.trim() || amount === null || !date || (splitting && !splitWithId)}
         className="w-full bg-violet-600 hover:bg-violet-500 disabled:opacity-40 text-white font-medium rounded-lg py-2.5 transition-colors text-sm"
-      >{saving ? 'Salvando…' : '📋 Salvar Lançamento'}</button>
+      >{saving ? 'Salvando…' : 'Salvar Lançamento'}</button>
     </div>
   );
 }

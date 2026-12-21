@@ -31,7 +31,7 @@ builder.Services.AddOpenApi(options =>
         document.Info.Version = "v1";
         document.Info.Description =
             "API do controle financeiro pessoal. Ciclos mensais (\"YYYY-MM\"), lançamentos, " +
-            "obrigações fixas, Prova Real do Nubank e importação CSV.";
+            "obrigações fixas e Prova Real do Nubank.";
         return Task.CompletedTask;
     });
 });

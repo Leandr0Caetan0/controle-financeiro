@@ -52,13 +52,11 @@ controle-financeiro/
         EntryList.tsx       <- Filtro por tag + edicao inline (compartilhado)
         chartUtils.ts       <- tooltipStyle, fmtBrl
       components/
-        AddEntryModal.tsx   <- 3 modos: Guiado (padrao), Rapido, Lote
-        ModoGuiado.tsx      <- Chips de tag coloridos + sub-pessoa Xus + Data da compra
-        ModoLote.tsx        <- Importacao em lote
-        CsvImportModal.tsx  <- Import CSV com spinner
+        AddEntryModal.tsx   <- Janela "Novo Lancamento" (so o formulario, sem abas)
+        EntryForm.tsx       <- Formulario unico: fonte, pessoa (+ sub-pessoa Xus), dividir ao meio,
+                               tag, data da compra, numero de parcelas
       lib/
         fmt.ts              <- brl(), parseMoney(), localISODate(), CHART_COLORS, CATEGORY_COLORS, TAG_PREFIXES
-        parser.ts           <- Parser de comandos rapidos (com data) e faturas
     .env.example            <- VITE_API_URL=https://api.fly.dev (SEM /api!)
     vite.config.ts          <- Proxy /api -> localhost:5148 (dev apenas)
 
@@ -67,7 +65,6 @@ controle-financeiro/
     CaetanoFinancas.Api/
       Controllers/
         CyclesController.cs         <- GET/PUT/POST/PATCH/DELETE cycles+entries+obligations
-        ImportController.cs         <- POST /api/import/csv
         MonthCyclesController.cs    <- /api/month-cycles (legado)
         ThirdPartyPersonsController.cs
       Dtos/ CycleDtos.cs, ImportDtos.cs
@@ -174,7 +171,6 @@ POST   /api/cycles/{id}/obligations/{n}/register
 POST   /api/cycles/{id}/obligations/{n}/unregister
 DELETE /api/month-cycles/{id}                 (legado: unico jeito de apagar um mes)
 POST   /api/cycles/{id}/next
-POST   /api/import/csv
 
 Documentacao (somente em Development):
   /swagger          -> Swagger UI
@@ -199,17 +195,15 @@ Documentacao (somente em Development):
 ## Lancamentos
 
 Data da compra (nem sempre e o dia do lancamento):
-  Guiado : campo "Data da compra" + atalhos Hoje / Ontem / Anteontem (sem datas futuras)
-  Rapido : "ontem", "anteontem", "hoje", "em 05/12" ou "dia 05/12", "05/12/2026"
-           ("em"/"dia" evita confusao com parcela 2/6; data futura sem ano -> ano anterior)
-  Lote   : data vem de cada linha colada
+  Campo "Data da compra" + atalhos Hoje / Ontem / Anteontem (sem datas futuras)
+  Formulario unico (EntryForm): os modos Rapido e Lote foram removidos em 21/12/2026
   Datas sempre locais (localISODate), nunca toISOString() -- UTC vira o dia seguinte apos 21h
 
 Tags: Mercado (verde, igual ao prefixo [MCD]), Alimentacao, Farmacia, Higiene, Bebe, Transporte,
   Carro, Moto, Casa, Entretenimento, Beleza, Vestuario, Investimento, Parcela, Repasse, Estorno,
   Emprestimo, Saude, Compras, Streaming, Telefonia, Outros (+ tag livre)
 
-Compra parcelada (Guiado): digita o valor TOTAL e o numero de parcelas (vazio = a vista).
+Compra parcelada: digita o valor TOTAL e o numero de parcelas (vazio = a vista).
   Grava Amount = total / parcelas (arredondado ao centavo) e InstallmentCurrent/Total. Comeca em 1;
   "Neste mes cai a parcela" serve para compra ja em andamento. Proximos meses: rollover avanca.
   Dividida + parcelada: cada parcela e dividida ao meio.
@@ -217,9 +211,8 @@ Compra parcelada (Guiado): digita o valor TOTAL e o numero de parcelas (vazio = 
   TotalObrigacoesFixas, nao em GastosPorFonte, e nao aparece nas listas de gastos. Fica na aba Contas:
   Ultra/Amazon dentro da fatura; Piques/Boleto em linha propria com check de pago (campo Paid).
   Saldo Livre e Prova Real nao mudam. Parcelas de terceiros seguem em Valores a Receber.
-  No modo Rapido, "2/6 34,90" continua sendo o valor DA PARCELA.
 
-Compra dividida ao meio (Guiado, pessoa "Eu" > "Dividir ao meio com alguem"; ExpenseSplitService):
+Compra dividida ao meio (pessoa "Eu" > "Dividir ao meio com alguem"; ExpenseSplitService):
   Digita o valor CHEIO. Gera 2 lancamentos ligados por SplitGroupId:
     minha metade   : OwnerId null, SplitWithId = pessoa; aparece na lista com "pagando metade"
     metade da pessoa: OwnerId = pessoa, em Valores a Receber; nao pesa no Saldo Livre
@@ -231,7 +224,7 @@ Compra dividida ao meio (Guiado, pessoa "Eu" > "Dividir ao meio com alguem"; Exp
 Fatura Ultra automatica: TUDO que passa no Ultra soma em UltraInvoiceTotal -- meus gastos E os de
   terceiros (SubtractFromUltra, "Abater da Fatura Ultra"). So informativos ficam fora. Editar o
   valor ajusta pela diferenca; remover tira. A Prova Real desconta os de terceiros.
-Sub-tag (Guiado): so na Xus, pelo "Pagando por quem?" (Dela propria = sem tag, Julio = [J],
+Sub-tag: so na Xus, pelo "Pagando por quem?" (Dela propria = sem tag, Julio = [J],
   Claudia = [C], Biel = sem tag). Outras pessoas nunca tem sub-tag.
 
 Mensalidade do Nubank Ultra: lancamento comum (nao e assinatura -- so cobra em alguns meses,
@@ -281,7 +274,7 @@ Vercel apos deploy:
 
   [x] .NET 10 + SQLite + Domain Core
   [x] Frontend React 19 com design system
-  [x] Quick-Add Parser + Lote
+  [x] Quick-Add Parser + Lote (removidos em 21/12/2026: so o formulario)
   [x] Fly.io Dockerfile + fly.toml
   [x] Migracao Minimal APIs -> Controllers classicos
   [x] Dashboard redesenhado: 7 abas, Recharts + Framer Motion
@@ -299,9 +292,9 @@ Vercel apos deploy:
   [x] Swagger UI (/swagger)
   [x] Proximo mes refeito + aba Contas + recebidos + Receitas editaveis
   [x] Valores a Receber: cards colapsaveis, quitados no fim, Geovane linha a linha
-  [x] Data da compra nos lancamentos (Guiado + Rapido)
-  [x] Compra dividida ao meio com outra pessoa (Guiado)
-  [x] Compra parcelada por valor total + numero de parcelas (Guiado)
+  [x] Data da compra nos lancamentos
+  [x] Compra dividida ao meio com outra pessoa
+  [x] Compra parcelada por valor total + numero de parcelas
   [x] Tag Mercado; graficos de categoria com todos os rotulos
   [x] Contas e assinaturas ordenadas por dia
   [x] Arquivos .db fora do git
@@ -312,7 +305,6 @@ Vercel apos deploy:
   [ ] DEPLOY: fly deploy --ha=false + VITE_API_URL no Vercel
       (Vercel: conferir "Root Directory" = front no painel do projeto)
   [ ] Preencher UltraInvoiceTotal Jul/Ago/Set/Out/Nov 2026 (atualmente 0)
-  [ ] Importar historico de outros meses via CSV
   [ ] Backup automatico: backup-sqlite.ps1
   [ ] (opcional) Editar lancamento ajustar a fatura pela diferenca; compra de terceiro no
       Nubank somar na fatura -- hoje os dois fazem a fatura automatica desviar da real

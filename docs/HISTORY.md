@@ -301,6 +301,10 @@ IsContract para o aluguel (09/12 avanca e nao some), fatura nasce com os parcela
 - Bug: Guiado gravava [J] em toda compra da Leticia (mesmo "Dela propria") e [C] em Sogra/Tia;
   Lote gravava [J] em Jaum e [U] em Sogra. Agora sub-tag so vem do "Pagando por quem?" da Xus.
   Lancamento 166 corrigido (sem [J]) e fatura de Jan +76,43 via API.
+- 21/12: modos Rapido e Lote removidos (ModoLote.tsx e lib/parser.ts apagados). O antigo Guiado
+  virou EntryForm.tsx, a unica forma de lancar; a janela nao tem mais abas.
+- 21/12: importacao CSV removida (botao "CSV", CsvImportModal.tsx, ImportController.cs com
+  POST /api/import/csv e ImportDtos.cs). Historico de meses antigos nao sera importado por CSV.
 - Bug corrigido: "1.200,50" era lido como 1,20 no Guiado e na edicao (agora parseMoney).
 
 ---
