@@ -75,6 +75,10 @@ export function TabXus({ entries }: Props) {
       map['proprio'].items.push(e);
       map['proprio'].total += e.amount;
     }
+    // Dentro de cada sub-pessoa: mais recente primeiro (data DESC, id DESC), igual ao Nubank
+    for (const v of Object.values(map)) {
+      v.items.sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+    }
     return Object.entries(map).sort(([, a], [, b]) => b.total - a.total);
   }, [xusEntries, xusInfoPuro]);
 
